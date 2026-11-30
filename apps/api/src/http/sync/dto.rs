@@ -35,6 +35,8 @@ pub struct RecordRequest {
     pub body: EnvelopeRequest,
     #[serde(default)]
     pub letterings: Option<EnvelopeRequest>,
+    #[serde(default)]
+    pub character: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -54,6 +56,7 @@ pub struct RecordResponse {
     pub body: EnvelopeResponse,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub letterings: Option<EnvelopeResponse>,
+    pub character: Option<String>,
 }
 
 #[derive(Deserialize)]

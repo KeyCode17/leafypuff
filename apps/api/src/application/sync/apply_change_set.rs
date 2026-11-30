@@ -62,8 +62,10 @@ impl ApplyChangeSet {
             None => (held_letterings, None),
         };
 
+        let held_character = held.as_ref().and_then(|row| row.character);
+        let pushed_character = incoming.character;
         let revision = self.entries.next_revision().await?;
-        let merged = EntryRecord {
+        let mut merged = EntryRecord {
             revision,
             deleted_at_ms: tombstone(held.as_ref(), &incoming),
             title: title.winner,
@@ -71,6 +73,9 @@ impl ApplyChangeSet {
             letterings: merged_letterings,
             ..metadata(held, incoming, incoming_carries_a_winner)
         };
+        if pushed_character.is_none() {
+            merged.character = held_character;
+        }
         self.entries.upsert(merged).await?;
 
         for conflict in [title.conflict, body.conflict, letterings_conflict]

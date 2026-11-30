@@ -1,5 +1,5 @@
 use data_encoding::BASE64;
-use leafypuff_core::domain::Mood;
+use leafypuff_core::domain::{Character, Mood};
 use uuid::Uuid;
 
 use crate::domain::sync::{EntryRecord, FieldEnvelope, KeyKind, SyncError, WrappedKeyRow};
@@ -11,10 +11,17 @@ use super::dto::{
 
 const ERR_BASE64: &str = "a field is not base64";
 const ERR_MOOD: &str = "mood is not a known variant";
+const ERR_CHARACTER: &str = "character is not a known variant";
 const ERR_KEY_KIND: &str = "kind must be passphrase or recovery";
 
 pub fn record(account_id: Uuid, request: RecordRequest) -> Result<EntryRecord, SyncError> {
     let mood = Mood::parse(&request.mood).map_err(|_| SyncError::Malformed(ERR_MOOD.to_owned()))?;
+    let character = request
+        .character
+        .as_deref()
+        .map(Character::parse)
+        .transpose()
+        .map_err(|_| SyncError::Malformed(ERR_CHARACTER.to_owned()))?;
     Ok(EntryRecord {
         id: request.id,
         account_id,
@@ -31,6 +38,7 @@ pub fn record(account_id: Uuid, request: RecordRequest) -> Result<EntryRecord, S
         title: envelope(request.title)?,
         body: envelope(request.body)?,
         letterings: request.letterings.map(envelope).transpose()?,
+        character,
     })
 }
 
@@ -50,6 +58,9 @@ pub fn record_response(record: EntryRecord) -> RecordResponse {
         title: envelope_response(record.title),
         body: envelope_response(record.body),
         letterings: record.letterings.map(envelope_response),
+        character: record
+            .character
+            .map(|character| character.as_str().to_owned()),
     }
 }
 

@@ -28,6 +28,7 @@ pub mod entries {
         pub letterings_ciphertext: Option<Vec<u8>>,
         pub letterings_nonce: Option<Vec<u8>>,
         pub letterings_updated_at: Option<i64>,
+        pub character: Option<String>,
         pub letterings_device_id: Option<Uuid>,
     }
 

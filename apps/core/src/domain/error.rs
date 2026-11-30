@@ -5,6 +5,7 @@ pub const ERR_ENTRY_NOT_FOUND: &str = "Entry not found";
 pub const ERR_ENTRY_ID_INVALID: &str = "Entry id is not a uuid";
 pub const ERR_ENTRY_EMPTY: &str = "An entry needs a title or a body";
 pub const ERR_MOOD_UNKNOWN: &str = "Unknown mood id";
+pub const ERR_CHARACTER_UNKNOWN: &str = "Unknown character id";
 pub const ERR_STICKER_UNKNOWN: &str = "Unknown sticker id";
 pub const ERR_LETTERING_RUNS: &str = "Lettering style runs must cover the text in order";
 pub const ERR_LETTERING_SCALE: &str = "Lettering scale is out of range";

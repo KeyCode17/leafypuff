@@ -8,7 +8,7 @@ use leafypuff_api::infrastructure::iam::PgAccountRepository;
 use leafypuff_api::infrastructure::sync::{
     PgCheckpointStore, PgConflictSink, PgEntryStore, PgIdempotencyStore, PgWrappedKeyStore,
 };
-use leafypuff_core::domain::Mood;
+use leafypuff_core::domain::{Character, Mood};
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::OnceCell;
 use uuid::Uuid;
@@ -84,6 +84,7 @@ fn record(account_id: Uuid, id: Uuid, device_id: Uuid, at: i64) -> EntryRecord {
         title: envelope(b"sealed-title", at, device_id),
         body: envelope(b"sealed-body", at, device_id),
         letterings: None,
+        character: None,
     }
 }
 
@@ -504,4 +505,94 @@ async fn a_same_version_push_records_no_letterings_conflict() {
     );
     let after = stored(&connection, account_id, id).await;
     assert_eq!(after.title.updated_at_ms, 2_000);
+}
+
+#[tokio::test]
+async fn a_pushed_character_is_stored_and_pulled() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    push_one(
+        &sync,
+        account_id,
+        device,
+        EntryRecord {
+            character: Some(Character::Cat),
+            ..record(account_id, id, device, 1_000)
+        },
+    )
+    .await;
+
+    assert_eq!(
+        stored(&connection, account_id, id).await.character,
+        Some(Character::Cat)
+    );
+}
+
+#[tokio::test]
+async fn an_old_push_keeps_the_held_character() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device_a = Uuid::new_v4();
+    let device_b = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    push_one(
+        &sync,
+        account_id,
+        device_a,
+        EntryRecord {
+            character: Some(Character::Cat),
+            ..record(account_id, id, device_a, 1_000)
+        },
+    )
+    .await;
+    let mut old_phone = record(account_id, id, device_b, 2_000);
+    old_phone.mood = Mood::Sad;
+    push_one(&sync, account_id, device_b, old_phone).await;
+
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.character, Some(Character::Cat));
+    assert_eq!(after.mood, Mood::Sad);
+    assert_eq!(after.title.device_id, device_b);
+}
+
+#[tokio::test]
+async fn a_newer_push_changes_the_character() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device_a = Uuid::new_v4();
+    let device_b = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    push_one(
+        &sync,
+        account_id,
+        device_a,
+        EntryRecord {
+            character: Some(Character::Cat),
+            ..record(account_id, id, device_a, 1_000)
+        },
+    )
+    .await;
+    push_one(
+        &sync,
+        account_id,
+        device_b,
+        EntryRecord {
+            character: Some(Character::Turtle),
+            ..record(account_id, id, device_b, 2_000)
+        },
+    )
+    .await;
+
+    assert_eq!(
+        stored(&connection, account_id, id).await.character,
+        Some(Character::Turtle)
+    );
 }
