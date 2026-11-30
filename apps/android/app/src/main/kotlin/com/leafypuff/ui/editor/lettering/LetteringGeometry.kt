@@ -2,7 +2,7 @@ package com.leafypuff.ui.editor.lettering
 
 private const val DropLeft = 0.12
 private const val DropGap = 0.03
-private const val DropStep = 0.1
+private const val DropStep = 0.18
 private const val DropLowest = 0.9
 
 fun dropLetteringAt(index: Int, noteBottomFraction: Float): Pair<Double, Double> {

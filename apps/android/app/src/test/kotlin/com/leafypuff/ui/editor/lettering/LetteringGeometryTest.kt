@@ -18,6 +18,20 @@ class LetteringGeometryTest {
     }
 
     @Test
+    fun `a second header clears the first`() {
+        val gap = dropLetteringAt(1, 0.5f).second - dropLetteringAt(0, 0.5f).second
+
+        assertTrue(gap >= 0.15)
+    }
+
+    @Test
+    fun `a new header frame is not drawn in grey ink`() {
+        val dropped = dropLettering("Friday", 0, 0.1 to 0.6)
+
+        assertTrue(dropped.frameColor != LetteringPens[0])
+    }
+
+    @Test
     fun `scale is clamped`() {
         assertEquals(LetteringScaleMax, clampLetteringScale(9.0))
         assertEquals(LetteringScaleMin, clampLetteringScale(0.01))

@@ -16,7 +16,7 @@ fun dropLettering(word: String, index: Int, at: Pair<Double, Double>): PlacedLet
         text = word,
         runs = compact(styles),
         frame = LetteringFrame.None.id,
-        frameColor = LetteringPens[index % LetteringPens.size],
+        frameColor = LetteringPens[1 + index % (LetteringPens.size - 1)],
         x = at.first,
         y = at.second,
         scale = 1.0,
