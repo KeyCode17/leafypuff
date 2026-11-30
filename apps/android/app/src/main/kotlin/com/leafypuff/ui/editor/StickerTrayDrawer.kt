@@ -1,5 +1,12 @@
 package com.leafypuff.ui.editor
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import com.leafypuff.ui.editor.sticker.hasMoodStickers
+import com.leafypuff.ui.mood.CharacterTabs
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,10 +39,15 @@ private val TileGap = 8.dp
 @Composable
 fun StickerTrayDrawer(
     pack: StickerPack = StickerPack.Mixed,
+    character: Character = Character.Bunny,
     onPick: (StickerId) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var tab by remember(character) { mutableStateOf(character) }
     EditorDrawer(modifier = modifier) {
+        if (pack.hasMoodStickers()) {
+            CharacterTabs(selected = tab, onSelect = { tab = it })
+        }
         Text(
             text = "Tap one to drop it on the note, then drag, rotate or resize it.",
             style = LocalLeafyTypography.current.chipLabel,
@@ -47,7 +59,7 @@ fun StickerTrayDrawer(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
-            stickersFor(pack).forEach { sticker ->
+            stickersFor(pack, tab).forEach { sticker ->
                 StickerTrayTile(sticker = sticker, onClick = { onPick(sticker) })
             }
         }

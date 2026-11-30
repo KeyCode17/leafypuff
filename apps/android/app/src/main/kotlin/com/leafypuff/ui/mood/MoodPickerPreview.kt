@@ -1,5 +1,6 @@
 package com.leafypuff.ui.mood
 
+import com.leafypuff.domain.Character
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.leafypuff.theme.LeafyTheme
@@ -26,7 +27,8 @@ private fun MoodPickerFrame(dark: Boolean) {
     LeafyTheme(darkOverride = dark) {
         MoodPicker(
             entryDate = PreviewDate,
-            onPick = { },
+            character = Character.Cat,
+            onPick = { _, _ -> },
             onClose = { },
             onDateClick = { },
         )

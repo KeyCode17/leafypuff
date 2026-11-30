@@ -1,5 +1,7 @@
 package com.leafypuff.ui.editor
 
+import com.leafypuff.domain.Character
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +28,6 @@ import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LeafyStroke
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 import com.leafypuff.ui.common.formatEntryDate
 import com.leafypuff.ui.popups.LocationOptions
 import com.leafypuff.ui.popups.LocationTitle
@@ -50,6 +51,7 @@ private val OptionChipPadding = PaddingValues(horizontal = 14.dp, vertical = 8.d
 fun EntryMetaBlock(
     date: LocalDate,
     mood: Mood,
+    character: Character,
     weather: String?,
     location: String?,
     onDateClick: () -> Unit,
@@ -68,7 +70,7 @@ fun EntryMetaBlock(
             horizontalArrangement = Arrangement.spacedBy(ChipGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MoodChip(mood = mood, onMoodClick = onMoodClick)
+            MoodChip(mood = mood, character = character, onMoodClick = onMoodClick)
             OptionChip(
                 label = weather ?: WeatherTitle,
                 glyph = WeatherOptions.glyphOf(weather),
@@ -115,7 +117,7 @@ private fun DateRow(date: LocalDate, onDateClick: () -> Unit) {
 }
 
 @Composable
-private fun MoodChip(mood: Mood, onMoodClick: () -> Unit) {
+private fun MoodChip(mood: Mood, character: Character, onMoodClick: () -> Unit) {
     val colors = LocalLeafyColors.current
 
     Row(
@@ -127,7 +129,7 @@ private fun MoodChip(mood: Mood, onMoodClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(GlyphGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BunnyFace(mood = mood, modifier = Modifier.size(BunnySize))
+        MoodFace(mood = mood, character = character, modifier = Modifier.size(BunnySize))
         Text(
             text = mood.label,
             style = LocalLeafyTypography.current.chipLabel.copy(fontWeight = FontWeight.W600),

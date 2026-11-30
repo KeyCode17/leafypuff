@@ -1,5 +1,7 @@
 package com.leafypuff.ui.stats
 
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +23,6 @@ import androidx.compose.ui.unit.sp
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 
 private val RowGap = 10.dp
 private val FaceSize = 28.dp
@@ -50,7 +51,11 @@ private fun SpreadRow(slice: MoodCount, max: Int) {
         horizontalArrangement = Arrangement.spacedBy(RowGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BunnyFace(mood = slice.mood, modifier = Modifier.size(FaceSize))
+        MoodFace(
+            mood = slice.mood,
+            character = LocalFavouriteCharacter.current,
+            modifier = Modifier.size(FaceSize),
+        )
         Text(
             text = slice.mood.label,
             style = typography.chipLabel,

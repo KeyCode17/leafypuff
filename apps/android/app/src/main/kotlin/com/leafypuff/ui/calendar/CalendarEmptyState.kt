@@ -1,5 +1,7 @@
 package com.leafypuff.ui.calendar
 
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +22,6 @@ import com.leafypuff.theme.LeafyElevation
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 
 private val CardPaddingH = 24.dp
 private val CardPaddingV = 32.dp
@@ -43,7 +44,11 @@ fun CalendarEmptyState(onCreate: () -> Unit, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ContentGap),
     ) {
-        BunnyFace(mood = Mood.Grateful, modifier = Modifier.size(BunnySize))
+        MoodFace(
+            mood = Mood.Grateful,
+            character = LocalFavouriteCharacter.current,
+            modifier = Modifier.size(BunnySize),
+        )
         Text(
             text = "Let's tell your today's story!",
             style = typography.cardTitle,

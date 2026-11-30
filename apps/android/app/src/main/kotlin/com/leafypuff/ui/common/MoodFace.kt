@@ -1,6 +1,7 @@
 package com.leafypuff.ui.common
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import com.leafypuff.domain.Character
 import com.leafypuff.domain.Mood
@@ -13,3 +14,5 @@ fun MoodFace(mood: Mood, character: Character, modifier: Modifier = Modifier) {
         Character.Turtle -> TurtleFace(mood, modifier)
     }
 }
+
+val LocalFavouriteCharacter = staticCompositionLocalOf { Character.Bunny }

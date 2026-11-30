@@ -73,6 +73,7 @@ private fun SettingsFrame(initial: SettingsState) {
             avatar = null,
             onEditProfile = { },
             onStickerPackChange = { state = state.copy(stickerPack = it) },
+            onFavouriteChange = { },
             onTextSizeChange = { state = state.copy(textSize = it) },
             lastSynced = "Just now",
             onSync = { },

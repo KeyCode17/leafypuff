@@ -1,5 +1,10 @@
 package com.leafypuff.ui.mood
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +44,7 @@ private val HeaderBottomPadding = 24.dp
 private val HeadingGap = 6.dp
 private val HeadingBottomPadding = 24.dp
 private val GridGap = 12.dp
+private val TabsBottomPadding = 16.dp
 private val CloseButtonSize = 36.dp
 private val CloseGlyphSize = 18.dp
 private val ChevronSize = 14.dp
@@ -47,13 +53,15 @@ private val DateGlyphGap = 6.dp
 @Composable
 fun MoodPicker(
     entryDate: LocalDate,
-    onPick: (Mood) -> Unit,
+    character: Character,
+    onPick: (Mood, Character) -> Unit,
     onClose: () -> Unit,
     onDateClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalLeafyColors.current
     val typography = LocalLeafyTypography.current
+    var tab by remember(character) { mutableStateOf(character) }
 
     Column(
         modifier = modifier
@@ -77,7 +85,13 @@ fun MoodPicker(
             )
         }
 
-        MoodGrid(onPick = onPick)
+        CharacterTabs(
+            selected = tab,
+            onSelect = { tab = it },
+            modifier = Modifier.padding(bottom = TabsBottomPadding),
+        )
+
+        MoodGrid(character = tab, onPick = { onPick(it, tab) })
     }
 }
 
@@ -143,12 +157,17 @@ private fun EntryDateButton(entryDate: LocalDate, onDateClick: () -> Unit) {
 }
 
 @Composable
-private fun MoodGrid(onPick: (Mood) -> Unit) {
+private fun MoodGrid(character: Character, onPick: (Mood) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(GridGap)) {
         Mood.entries.chunked(GridColumns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(GridGap)) {
                 row.forEach { mood ->
-                    MoodCard(mood = mood, onPick = onPick, modifier = Modifier.weight(1f))
+                    MoodCard(
+                        mood = mood,
+                        character = character,
+                        onPick = onPick,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }

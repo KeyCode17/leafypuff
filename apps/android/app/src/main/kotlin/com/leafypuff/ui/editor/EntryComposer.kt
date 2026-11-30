@@ -1,5 +1,7 @@
 package com.leafypuff.ui.editor
 
+import com.leafypuff.domain.Character
+import com.leafypuff.ui.common.LocalFavouriteCharacter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -60,7 +62,8 @@ fun EntryComposer(
 ) {
     val scope = rememberCoroutineScope()
     val blocker = remember { MutableInteractionSource() }
-    var draft by remember { mutableStateOf(blankDraft(today)) }
+    val favourite = LocalFavouriteCharacter.current
+    var draft by remember { mutableStateOf(blankDraft(today, favourite)) }
     var editing by remember { mutableStateOf(false) }
     var photos by remember { mutableStateOf(emptyList<EntryPhoto>()) }
 
@@ -130,7 +133,7 @@ fun EntryComposer(
 
     LaunchedEffect(open, existing) {
         if (open) {
-            draft = existing ?: blankDraft(today)
+            draft = existing ?: blankDraft(today, favourite)
             editing = existing != null
             photos = existingPhotos
             asking = false
@@ -148,8 +151,9 @@ fun EntryComposer(
         MoodPickerOverlay(
             visible = open && !editing,
             entryDate = draft.date,
-            onPick = { mood ->
-                draft = draft.copy(mood = mood)
+            character = draft.character,
+            onPick = { mood, character ->
+                draft = draft.copy(mood = mood, character = character)
                 editing = true
             },
             onClose = onClose,
@@ -273,7 +277,8 @@ private fun MetaPopupHost(
     }
 }
 
-private fun blankDraft(today: LocalDate): EntryDraft = EntryDraft(
+private fun blankDraft(today: LocalDate, favourite: Character): EntryDraft = EntryDraft(
+    character = favourite,
     id = UUID.randomUUID().toString(),
     fresh = true,
     date = today,

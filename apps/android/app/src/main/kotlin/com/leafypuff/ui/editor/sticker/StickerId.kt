@@ -72,14 +72,13 @@ val StickerId.face: StickerFace? get() = StickerFaces[this]
 fun moodStickers(character: Character): List<StickerId> =
     StickerFaces.filterValues { it.character == character }.keys.toList()
 
-private val MoodPack = moodStickers(Character.Bunny)
 
-private val BunnyPack = listOf(
+private val BunnyExtras = listOf(
     StickerId.BunSit,
     StickerId.BunSleep,
     StickerId.Carrot,
     StickerId.Heart,
-) + MoodPack
+)
 
 private val SimplePack = listOf(
     StickerId.Heart,
@@ -89,8 +88,10 @@ private val SimplePack = listOf(
     StickerId.Moon,
 )
 
-fun stickersFor(pack: StickerPack): List<StickerId> = when (pack) {
-    StickerPack.Bunny -> BunnyPack
+fun stickersFor(pack: StickerPack, character: Character): List<StickerId> = when (pack) {
+    StickerPack.Bunny -> BunnyExtras + moodStickers(character)
     StickerPack.Simple -> SimplePack
-    StickerPack.Mixed -> StickerId.entries.toList()
+    StickerPack.Mixed -> StickerId.entries.filter { it.face == null } + moodStickers(character)
 }
+
+fun StickerPack.hasMoodStickers(): Boolean = this != StickerPack.Simple
