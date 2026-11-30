@@ -83,6 +83,12 @@ class LetteringRunsTest {
     }
 
     @Test
+    fun `an index past the text stops at its end`() {
+        assertEquals(3, toUtf16Index("day", 9))
+        assertEquals(0, toUtf16Index("day", -1))
+    }
+
+    @Test
     fun `unknown font id falls back`() {
         val fallback = LetteringFont.byId("nope")
 

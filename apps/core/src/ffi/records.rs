@@ -166,8 +166,7 @@ impl TryFrom<FfiLettering> for TextLettering {
             rotation: header.rotation,
             extra: extra_map(&header.extra_json)?,
         };
-        parsed.validate()?;
-        Ok(parsed)
+        Ok(parsed.repaired())
     }
 }
 
