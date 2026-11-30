@@ -64,6 +64,7 @@ fn describe(entry: &Entry) -> serde_json::Value {
             "id": photo.id,
             "ordinal": photo.ordinal,
         })).collect::<Vec<_>>(),
+        "letterings": entry.letterings,
         "created_at": entry.created_at.to_rfc3339(),
         "updated_at": entry.updated_at.to_rfc3339(),
     })

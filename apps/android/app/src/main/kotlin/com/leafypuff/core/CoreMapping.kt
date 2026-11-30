@@ -21,6 +21,8 @@ internal fun EntryDraft.toRecord(): FfiEntry {
         stickers = stickers.map {
             FfiPlacedSticker(it.key, it.sticker, it.x, it.y, it.size, it.rotation)
         },
+        letterings = emptyList(),
+        foreignLetterings = emptyList(),
         createdAt = stamp,
         updatedAt = stamp,
     )
