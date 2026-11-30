@@ -120,6 +120,8 @@ pub fn assemble(
             .into_iter()
             .map(PlacedSticker::try_from)
             .collect::<Result<Vec<PlacedSticker>, CoreError>>()?,
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: read_timestamp(&entry.created_at)?,
         updated_at,
     })

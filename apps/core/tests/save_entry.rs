@@ -18,6 +18,8 @@ fn entry(title: &str, body: &str) -> Entry {
         location: None,
         photos: Vec::new(),
         stickers: Vec::new(),
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: now,
         updated_at: now,
     }

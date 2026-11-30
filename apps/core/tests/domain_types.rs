@@ -96,6 +96,8 @@ fn cover_is_the_ordinal_zero_photo_and_nothing_else() {
         location: Some(Location::Home),
         photos: vec![photo("second", 1), photo("first", 0)],
         stickers: Vec::new(),
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: now,
         updated_at: now,
     };

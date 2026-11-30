@@ -55,6 +55,8 @@ fn entry(day: u32, title: &str) -> Entry {
             64.0,
             90.0,
         )],
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: at,
         updated_at: at,
     }

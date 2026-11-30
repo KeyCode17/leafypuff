@@ -21,6 +21,8 @@ fn entry(day: u32, mood: Mood, tags: &[&str]) -> Entry {
         location: None,
         photos: Vec::new(),
         stickers: Vec::new(),
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: stamp,
         updated_at: stamp,
     }
