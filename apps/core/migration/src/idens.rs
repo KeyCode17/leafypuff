@@ -19,6 +19,7 @@ pub enum Entries {
     Letterings,
     LetteringsNonce,
     LetteringsUpdatedAt,
+    Character,
 }
 
 #[derive(DeriveIden)]

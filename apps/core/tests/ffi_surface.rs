@@ -7,6 +7,7 @@ use leafypuff_core::ffi::{
 
 fn draft(id: &str) -> FfiEntry {
     FfiEntry {
+        character: leafypuff_core::domain::Character::Bunny,
         id: id.to_owned(),
         date: "2026-08-31".to_owned(),
         mood: leafypuff_core::domain::Mood::Loved,
@@ -213,4 +214,24 @@ fn foreign_items_keep_their_place() {
         leafypuff_core::domain::Entry::try_from(FfiEntry::from(stored.clone())).expect("valid");
 
     assert_eq!(back.letterings, stored.letterings);
+}
+
+#[tokio::test]
+async fn a_turtle_entry_crosses_the_ffi() {
+    let (_dir, core) = core().await;
+    let id = "11111111-1111-4111-8111-1111111111aa";
+
+    core.save_entry(FfiEntry {
+        character: leafypuff_core::domain::Character::Turtle,
+        ..draft(id)
+    })
+    .await
+    .expect("saves");
+
+    let found = core
+        .entry_by_id(id.to_owned())
+        .await
+        .expect("reads")
+        .expect("the entry exists");
+    assert_eq!(found.character, leafypuff_core::domain::Character::Turtle);
 }

@@ -86,6 +86,7 @@ fn cover_is_the_ordinal_zero_photo_and_nothing_else() {
     };
     let now = Utc::now();
     let entry = Entry {
+        character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, 31).expect("a real date"),
         mood: Mood::Loved,

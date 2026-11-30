@@ -31,6 +31,7 @@ fn entry() -> Entry {
         .single()
         .expect("an unambiguous instant");
     Entry {
+        character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 9, 1).expect("a real date"),
         mood: Mood::Calm,

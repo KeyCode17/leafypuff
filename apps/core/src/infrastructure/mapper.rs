@@ -4,8 +4,8 @@ use sea_orm::{ActiveValue, Set};
 use crate::domain::crypto::{FIELD_BODY, FIELD_LETTERINGS, FIELD_TITLE};
 use crate::domain::error::{ERR_DATE_UNREADABLE, ERR_TEXT_UNREADABLE, ERR_TIMESTAMP_UNREADABLE};
 use crate::domain::{
-    CoreError, Entry, EntryId, FieldSealer, LetteringItem, Location, Mood, PhotoRef, PlacedSticker,
-    Sticker, Weather, decode_letterings, encode_letterings,
+    Character, CoreError, Entry, EntryId, FieldSealer, LetteringItem, Location, Mood, PhotoRef,
+    PlacedSticker, Sticker, Weather, decode_letterings, encode_letterings,
 };
 
 use super::entity::{entries, photos, stickers, tags};
@@ -117,6 +117,7 @@ pub fn assemble(
         id,
         date: read_date(&entry.date)?,
         mood: Mood::parse(&entry.mood)?,
+        character: Character::read(entry.character.as_deref()),
         title: read_field(
             sealer,
             id,
@@ -186,6 +187,7 @@ pub fn entry_row(
         letterings_nonce: Set(letterings.as_ref().map(|(sealed, _)| sealed.nonce.to_vec())),
         letterings_updated_at: Set(letterings.as_ref().map(|(_, at)| at.to_rfc3339())),
         letterings: Set(letterings.map(|(sealed, _)| sealed.ciphertext)),
+        character: Set(Some(entry.character.as_str().to_owned())),
     })
 }
 

@@ -25,6 +25,7 @@ async fn outbox() -> (tempfile::TempDir, DatabaseConnection, SyncOutbox) {
 
 fn inbound_entry() -> entries::ActiveModel {
     entries::ActiveModel {
+        character: ActiveValue::Set(None),
         id: ActiveValue::Set(ENTRY_ID.to_owned()),
         date: ActiveValue::Set("2026-09-01".to_owned()),
         mood: ActiveValue::Set("calm".to_owned()),
@@ -47,6 +48,7 @@ fn inbound_entry() -> entries::ActiveModel {
 
 fn carried(labels: &[&str], stickers: Vec<InboundSticker>) -> Carried {
     Carried {
+        character: true,
         entry_id: ENTRY_ID.to_owned(),
         tags: labels.iter().map(|tag| (*tag).to_owned()).collect(),
         stickers,

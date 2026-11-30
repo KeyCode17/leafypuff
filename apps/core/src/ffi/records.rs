@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use crate::domain::error::ERR_LETTERINGS_UNREADABLE;
 use crate::domain::{
-    CoreError, Entry, EntryId, LetteringItem, Location, Mood, PhotoRef, PlacedSticker, Sticker,
-    StyleRun, TextLettering, Weather,
+    Character, CoreError, Entry, EntryId, LetteringItem, Location, Mood, PhotoRef, PlacedSticker,
+    Sticker, StyleRun, TextLettering, Weather,
 };
 
 pub const ISO_DATE: &str = "%Y-%m-%d";
@@ -65,6 +65,7 @@ pub struct FfiEntry {
     pub id: String,
     pub date: String,
     pub mood: Mood,
+    pub character: Character,
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,
@@ -218,6 +219,7 @@ impl From<Entry> for FfiEntry {
             id: entry.id.to_text(),
             date: entry.date.format(ISO_DATE).to_string(),
             mood: entry.mood,
+            character: entry.character,
             title: entry.title,
             body: entry.body,
             tags: entry.tags,
@@ -268,6 +270,7 @@ impl TryFrom<FfiEntry> for Entry {
                 CoreError::Invalid(format!("{ERR_DATE_UNREADABLE}: {}", record.date))
             })?,
             mood: record.mood,
+            character: record.character,
             title: record.title,
             body: record.body,
             tags: record.tags,

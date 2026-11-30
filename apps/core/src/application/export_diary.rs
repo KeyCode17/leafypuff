@@ -55,6 +55,7 @@ fn describe(entry: &Entry) -> serde_json::Value {
         "id": entry.id.to_text(),
         "date": entry.date.to_string(),
         "mood": entry.mood.as_str(),
+        "character": entry.character.as_str(),
         "title": entry.title,
         "body": entry.body,
         "tags": entry.tags,

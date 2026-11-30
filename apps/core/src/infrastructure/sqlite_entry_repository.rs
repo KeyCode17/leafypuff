@@ -60,6 +60,7 @@ impl<S: FieldSealer + Send + Sync> EntryRepository for SqliteEntryRepository<S> 
                         entries::Column::Letterings,
                         entries::Column::LetteringsNonce,
                         entries::Column::LetteringsUpdatedAt,
+                        entries::Column::Character,
                     ])
                     .to_owned(),
             )

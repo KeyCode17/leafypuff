@@ -2,6 +2,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::character::Character;
 use super::error::{CoreError, ERR_ENTRY_ID_INVALID};
 use super::lettering::LetteringItem;
 use super::mood::Mood;
@@ -43,6 +44,7 @@ pub struct Entry {
     pub id: EntryId,
     pub date: NaiveDate,
     pub mood: Mood,
+    pub character: Character,
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,

@@ -201,6 +201,7 @@ fn entry(id: EntryId, at: chrono::DateTime<chrono::Utc>) -> Entry {
         id,
         date: chrono::NaiveDate::from_ymd_opt(2026, 9, 1).expect("a real date"),
         mood: Mood::Calm,
+        character: leafypuff_core::domain::Character::Cat,
         title: TITLE.to_owned(),
         body: BODY.to_owned(),
         tags: vec!["rain".to_owned()],
@@ -265,6 +266,7 @@ async fn an_entry_written_on_one_device_opens_on_another_through_the_real_client
     assert_eq!(arrived.title, TITLE);
     assert_eq!(arrived.body, BODY);
     assert_eq!(arrived.mood, Mood::Calm);
+    assert_eq!(arrived.character, leafypuff_core::domain::Character::Cat);
 }
 
 #[tokio::test]

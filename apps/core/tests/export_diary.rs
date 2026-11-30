@@ -17,6 +17,7 @@ const WHOLE_DIARY: u32 = 100;
 fn entry(photos: Vec<PhotoRef>) -> Entry {
     let now = Utc::now();
     Entry {
+        character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, 31).expect("a real date"),
         mood: Mood::Calm,
@@ -158,4 +159,28 @@ async fn export_includes_headers() {
         serde_json::from_slice(&read_named(&archive, "entries.json")).expect("json");
     assert_eq!(manifest[0]["letterings"][0]["text"], "MONSTERday");
     assert_eq!(manifest[0]["letterings"][0]["kind"], "text");
+}
+
+#[tokio::test]
+async fn export_includes_the_character() {
+    use leafypuff_core::domain::Character;
+    let repository = InMemoryEntryRepository::new();
+    repository
+        .save(Entry {
+            character: Character::Cat,
+            ..entry(Vec::new())
+        })
+        .await
+        .expect("the entry saves");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let photos = FilePhotoStore::new(dir.path().join("photos"), PlaintextSealer);
+
+    let archive = ExportDiary::new(&repository, &photos)
+        .execute(WHOLE_DIARY)
+        .await
+        .expect("the archive is written");
+
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&read_named(&archive, "entries.json")).expect("json");
+    assert_eq!(manifest[0]["character"], "cat");
 }

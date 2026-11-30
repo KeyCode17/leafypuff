@@ -3,13 +3,14 @@
 use chrono::{NaiveDate, TimeZone, Utc};
 use leafypuff_core::domain::crypto::ContentKey;
 use leafypuff_core::domain::{
-    Entry, EntryId, EntryRepository, Location, Mood, PhotoRef, PlacedSticker, Sticker, Weather,
+    Character, Entry, EntryId, EntryRepository, Location, Mood, PhotoRef, PlacedSticker, Sticker,
+    Weather,
 };
 use leafypuff_core::infrastructure::SqliteEntryRepository;
 use leafypuff_core::infrastructure::VaultSealer;
 use leafypuff_core::infrastructure::db;
 use leafypuff_core::infrastructure::entity::{entries, photos, stickers, tags};
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, EntityTrait};
 
 async fn repository() -> (
     tempfile::TempDir,
@@ -33,6 +34,7 @@ async fn repository() -> (
 fn entry(day: u32, title: &str) -> Entry {
     let at = Utc.with_ymd_and_hms(2026, 8, day, 8, 0, 0).unwrap();
     Entry {
+        character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, day).expect("a real date"),
         mood: Mood::Loved,
@@ -287,4 +289,57 @@ async fn an_entry_that_never_had_headers_stores_null() {
         .expect("exists");
     assert!(row.letterings.is_none());
     assert!(row.letterings_updated_at.is_none());
+}
+
+#[tokio::test]
+async fn a_cat_entry_reads_back_as_cat() {
+    let (_dir, connection, repository) = repository().await;
+    let cat = Entry {
+        character: Character::Cat,
+        ..entry(23, "Cat day")
+    };
+    repository.save(cat.clone()).await.expect("saves");
+
+    let found = repository
+        .by_id(cat.id)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert_eq!(found.character, Character::Cat);
+    let row = entries::Entity::find_by_id(cat.id.to_text())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert_eq!(row.character.as_deref(), Some("cat"));
+}
+
+async fn stored_character(raw: Option<&str>) -> Character {
+    let (_dir, connection, repository) = repository().await;
+    let saved = entry(24, "Old row");
+    repository.save(saved.clone()).await.expect("saves");
+    entries::ActiveModel {
+        id: ActiveValue::Unchanged(saved.id.to_text()),
+        character: ActiveValue::Set(raw.map(str::to_owned)),
+        ..Default::default()
+    }
+    .update(&connection)
+    .await
+    .expect("the raw column changes");
+    repository
+        .by_id(saved.id)
+        .await
+        .expect("the entry still reads")
+        .expect("exists")
+        .character
+}
+
+#[tokio::test]
+async fn an_old_row_reads_as_bunny() {
+    assert_eq!(stored_character(None).await, Character::Bunny);
+}
+
+#[tokio::test]
+async fn an_unknown_character_reads_as_bunny() {
+    assert_eq!(stored_character(Some("dragon")).await, Character::Bunny);
 }
