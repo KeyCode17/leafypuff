@@ -26,6 +26,30 @@ fun StickerId.toCore(): Sticker = when (this) {
     StickerId.MoodSick -> Sticker.MOOD_SICK
     StickerId.MoodLonely -> Sticker.MOOD_LONELY
     StickerId.MoodLoved -> Sticker.MOOD_LOVED
+    StickerId.CatHappy -> Sticker.CAT_HAPPY
+    StickerId.CatCalm -> Sticker.CAT_CALM
+    StickerId.CatGrateful -> Sticker.CAT_GRATEFUL
+    StickerId.CatExcited -> Sticker.CAT_EXCITED
+    StickerId.CatOkay -> Sticker.CAT_OKAY
+    StickerId.CatTired -> Sticker.CAT_TIRED
+    StickerId.CatAnxious -> Sticker.CAT_ANXIOUS
+    StickerId.CatSad -> Sticker.CAT_SAD
+    StickerId.CatAngry -> Sticker.CAT_ANGRY
+    StickerId.CatSick -> Sticker.CAT_SICK
+    StickerId.CatLonely -> Sticker.CAT_LONELY
+    StickerId.CatLoved -> Sticker.CAT_LOVED
+    StickerId.TurtleHappy -> Sticker.TURTLE_HAPPY
+    StickerId.TurtleCalm -> Sticker.TURTLE_CALM
+    StickerId.TurtleGrateful -> Sticker.TURTLE_GRATEFUL
+    StickerId.TurtleExcited -> Sticker.TURTLE_EXCITED
+    StickerId.TurtleOkay -> Sticker.TURTLE_OKAY
+    StickerId.TurtleTired -> Sticker.TURTLE_TIRED
+    StickerId.TurtleAnxious -> Sticker.TURTLE_ANXIOUS
+    StickerId.TurtleSad -> Sticker.TURTLE_SAD
+    StickerId.TurtleAngry -> Sticker.TURTLE_ANGRY
+    StickerId.TurtleSick -> Sticker.TURTLE_SICK
+    StickerId.TurtleLonely -> Sticker.TURTLE_LONELY
+    StickerId.TurtleLoved -> Sticker.TURTLE_LOVED
 }
 
 fun Sticker.toUi(): StickerId = when (this) {
@@ -49,6 +73,30 @@ fun Sticker.toUi(): StickerId = when (this) {
     Sticker.MOOD_SICK -> StickerId.MoodSick
     Sticker.MOOD_LONELY -> StickerId.MoodLonely
     Sticker.MOOD_LOVED -> StickerId.MoodLoved
+    Sticker.CAT_HAPPY -> StickerId.CatHappy
+    Sticker.CAT_CALM -> StickerId.CatCalm
+    Sticker.CAT_GRATEFUL -> StickerId.CatGrateful
+    Sticker.CAT_EXCITED -> StickerId.CatExcited
+    Sticker.CAT_OKAY -> StickerId.CatOkay
+    Sticker.CAT_TIRED -> StickerId.CatTired
+    Sticker.CAT_ANXIOUS -> StickerId.CatAnxious
+    Sticker.CAT_SAD -> StickerId.CatSad
+    Sticker.CAT_ANGRY -> StickerId.CatAngry
+    Sticker.CAT_SICK -> StickerId.CatSick
+    Sticker.CAT_LONELY -> StickerId.CatLonely
+    Sticker.CAT_LOVED -> StickerId.CatLoved
+    Sticker.TURTLE_HAPPY -> StickerId.TurtleHappy
+    Sticker.TURTLE_CALM -> StickerId.TurtleCalm
+    Sticker.TURTLE_GRATEFUL -> StickerId.TurtleGrateful
+    Sticker.TURTLE_EXCITED -> StickerId.TurtleExcited
+    Sticker.TURTLE_OKAY -> StickerId.TurtleOkay
+    Sticker.TURTLE_TIRED -> StickerId.TurtleTired
+    Sticker.TURTLE_ANXIOUS -> StickerId.TurtleAnxious
+    Sticker.TURTLE_SAD -> StickerId.TurtleSad
+    Sticker.TURTLE_ANGRY -> StickerId.TurtleAngry
+    Sticker.TURTLE_SICK -> StickerId.TurtleSick
+    Sticker.TURTLE_LONELY -> StickerId.TurtleLonely
+    Sticker.TURTLE_LOVED -> StickerId.TurtleLoved
 }
 
 fun CoreSticker.toPlaced(): PlacedSticker = PlacedSticker(

@@ -23,6 +23,8 @@ internal fun EntryDraft.toRecord(): FfiEntry {
         },
         letterings = letterings.map { it.toRecord() },
         foreignLetterings = foreignLetterings.map { FfiForeignLettering(it.position, it.json) },
+        character = com.leafypuff.core.Character.BUNNY,
+        foreignStickers = emptyList(),
         createdAt = stamp,
         updatedAt = stamp,
     )

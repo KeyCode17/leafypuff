@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
+import com.leafypuff.domain.EarTilt
 import com.leafypuff.domain.Mood
 
 internal val BunnyFur = Color(0xFFFAFDFE)
@@ -45,11 +46,29 @@ private const val EarInnerAlpha = 0.4f
 private const val NoseCy = 32.6f
 private const val NoseRx = 1.5f
 private const val NoseRy = 1.1f
+private const val LopPivotY = 21f
+private const val BunnyHaloCy = 2.6f
+private const val BunnyHaloRx = 6.2f
 
 @Composable
 fun BunnyFace(mood: Mood, modifier: Modifier = Modifier) {
     val moodColor = Color(mood.dotArgb)
     val tilt = mood.earTilt.degrees
+    val lop = mood.earTilt == EarTilt.Lop
+    FaceCanvas(modifier) {
+        drawEar(LeftEarCx, LeftEarInnerCx, -tilt, lop, moodColor)
+        drawEar(RightEarCx, RightEarInnerCx, tilt, lop, moodColor)
+        furEllipse(HeadCx, HeadCy, HeadRx, HeadRy)
+        drawEyes(mood.eyes)
+        ellipse(HeadCx, NoseCy, NoseRx, NoseRy, moodColor)
+        drawMouth(mood.mouth)
+        mood.props.forEach { drawProp(it, moodColor) }
+        drawHalo(mood.props, HeadCx, BunnyHaloCy, BunnyHaloRx)
+    }
+}
+
+@Composable
+internal fun FaceCanvas(modifier: Modifier, draw: DrawScope.() -> Unit) {
     Canvas(modifier.size(DefaultFaceSize.dp)) {
         val unit = size.minDimension / ViewBox
         translate(
@@ -57,23 +76,19 @@ fun BunnyFace(mood: Mood, modifier: Modifier = Modifier) {
             top = (size.height - ViewBox * unit) / 2f,
         ) {
             scale(unit, Offset.Zero) {
-                drawEar(LeftEarCx, LeftEarInnerCx, -tilt, moodColor)
-                drawEar(RightEarCx, RightEarInnerCx, tilt, moodColor)
-                furEllipse(HeadCx, HeadCy, HeadRx, HeadRy)
-                drawEyes(mood.eyes)
-                ellipse(HeadCx, NoseCy, NoseRx, NoseRy, moodColor)
-                drawMouth(mood.mouth)
-                mood.props.forEach { drawProp(it, moodColor) }
+                draw()
             }
         }
     }
 }
 
-private fun DrawScope.drawEar(cx: Float, innerCx: Float, tiltDegrees: Float, moodColor: Color) {
-    rotate(tiltDegrees, Offset(cx, EarCy)) {
+private fun DrawScope.drawEar(cx: Float, innerCx: Float, tiltDegrees: Float, lop: Boolean, moodColor: Color) {
+    val pivot = if (lop) Offset(cx, LopPivotY) else Offset(cx, EarCy)
+    val innerPivot = if (lop) Offset(cx, LopPivotY) else Offset(innerCx, EarInnerCy)
+    rotate(tiltDegrees, pivot) {
         furEllipse(cx, EarCy, EarRx, EarRy)
     }
-    rotate(tiltDegrees, Offset(innerCx, EarInnerCy)) {
+    rotate(tiltDegrees, innerPivot) {
         ellipse(innerCx, EarInnerCy, EarInnerRx, EarInnerRy, moodColor, EarInnerAlpha)
     }
 }
