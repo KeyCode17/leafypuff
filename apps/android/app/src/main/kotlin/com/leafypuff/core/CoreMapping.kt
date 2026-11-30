@@ -21,8 +21,8 @@ internal fun EntryDraft.toRecord(): FfiEntry {
         stickers = stickers.map {
             FfiPlacedSticker(it.key, it.sticker, it.x, it.y, it.size, it.rotation)
         },
-        letterings = emptyList(),
-        foreignLetterings = emptyList(),
+        letterings = letterings.map { it.toRecord() },
+        foreignLetterings = foreignLetterings,
         createdAt = stamp,
         updatedAt = stamp,
     )
@@ -41,6 +41,34 @@ internal fun FfiEntry.toDraft(): EntryDraft = EntryDraft(
     stickers = stickers.map {
         StickerDraft(it.key, it.sticker, it.x, it.y, it.size, it.rotation)
     },
+    letterings = letterings.map { it.toDraft() },
+    foreignLetterings = foreignLetterings,
+)
+
+internal fun LetteringDraft.toRecord(): FfiLettering = FfiLettering(
+    key = key,
+    text = text,
+    runs = runs.map { FfiStyleRun(it.start, it.end, it.font, it.effect, it.color, it.upper, it.extraJson) },
+    frame = frame,
+    frameColor = frameColor,
+    x = x,
+    y = y,
+    scale = scale,
+    rotation = rotation,
+    extraJson = extraJson,
+)
+
+internal fun FfiLettering.toDraft(): LetteringDraft = LetteringDraft(
+    key = key,
+    text = text,
+    runs = runs.map { StyleRunDraft(it.start, it.end, it.font, it.effect, it.color, it.upper, it.extraJson) },
+    frame = frame,
+    frameColor = frameColor,
+    x = x,
+    y = y,
+    scale = scale,
+    rotation = rotation,
+    extraJson = extraJson,
 )
 
 internal fun FfiChallenge.toChallenge(): MailedChallenge =
