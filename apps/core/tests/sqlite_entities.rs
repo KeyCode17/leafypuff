@@ -32,6 +32,9 @@ async fn entities_round_trip_against_the_migrated_schema() {
         updated_at: Set("2026-08-31T08:00:00Z".to_owned()),
         synced_at: Set(None),
         deleted_at: Set(None),
+        letterings: sea_orm::ActiveValue::NotSet,
+        letterings_nonce: sea_orm::ActiveValue::NotSet,
+        letterings_updated_at: sea_orm::ActiveValue::NotSet,
     }
     .insert(&connection)
     .await

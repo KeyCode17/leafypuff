@@ -1,11 +1,11 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use sea_orm::{ActiveValue, Set};
 
-use crate::domain::crypto::{FIELD_BODY, FIELD_TITLE};
+use crate::domain::crypto::{FIELD_BODY, FIELD_LETTERINGS, FIELD_TITLE};
 use crate::domain::error::{ERR_DATE_UNREADABLE, ERR_TEXT_UNREADABLE, ERR_TIMESTAMP_UNREADABLE};
 use crate::domain::{
-    CoreError, Entry, EntryId, FieldSealer, Location, Mood, PhotoRef, PlacedSticker, Sticker,
-    Weather,
+    CoreError, Entry, EntryId, FieldSealer, LetteringItem, Location, Mood, PhotoRef, PlacedSticker,
+    Sticker, Weather, decode_letterings, encode_letterings,
 };
 
 use super::entity::{entries, photos, stickers, tags};
@@ -33,6 +33,26 @@ fn read_field(
 ) -> Result<String, CoreError> {
     let nonce = nonce.ok_or_else(|| CoreError::Storage(ERR_TEXT_UNREADABLE.to_owned()))?;
     sealer.open_field(entry_id, field_name, updated_at_ms, &ciphertext, &nonce)
+}
+
+fn read_letterings(
+    sealer: &(dyn FieldSealer + Send + Sync),
+    entry_id: EntryId,
+    entry: &entries::Model,
+) -> Result<(Vec<LetteringItem>, Option<DateTime<Utc>>), CoreError> {
+    let (Some(ciphertext), Some(raw_at)) = (&entry.letterings, &entry.letterings_updated_at) else {
+        return Ok((Vec::new(), None));
+    };
+    let updated_at = read_timestamp(raw_at)?;
+    let plain = read_field(
+        sealer,
+        entry_id,
+        FIELD_LETTERINGS,
+        updated_at.timestamp_millis(),
+        ciphertext.clone(),
+        entry.letterings_nonce.clone(),
+    )?;
+    Ok((decode_letterings(&plain)?, Some(updated_at)))
 }
 
 impl TryFrom<photos::Model> for PhotoRef {
@@ -91,6 +111,7 @@ pub fn assemble(
     let id = EntryId::parse(&entry.id)?;
     let updated_at = read_timestamp(&entry.updated_at)?;
     let updated_at_ms = updated_at.timestamp_millis();
+    let (letterings, letterings_updated_at) = read_letterings(sealer, id, &entry)?;
 
     Ok(Entry {
         id,
@@ -120,8 +141,8 @@ pub fn assemble(
             .into_iter()
             .map(PlacedSticker::try_from)
             .collect::<Result<Vec<PlacedSticker>, CoreError>>()?,
-        letterings: Vec::new(),
-        letterings_updated_at: None,
+        letterings,
+        letterings_updated_at,
         created_at: read_timestamp(&entry.created_at)?,
         updated_at,
     })
@@ -134,6 +155,18 @@ pub fn entry_row(
     let updated_at_ms = entry.updated_at.timestamp_millis();
     let title = sealer.seal_field(entry.id, FIELD_TITLE, updated_at_ms, &entry.title)?;
     let body = sealer.seal_field(entry.id, FIELD_BODY, updated_at_ms, &entry.body)?;
+    let letterings = match entry.letterings_updated_at {
+        None => None,
+        Some(at) => Some((
+            sealer.seal_field(
+                entry.id,
+                FIELD_LETTERINGS,
+                at.timestamp_millis(),
+                &encode_letterings(&entry.letterings)?,
+            )?,
+            at,
+        )),
+    };
 
     Ok(entries::ActiveModel {
         id: Set(entry.id.to_text()),
@@ -150,6 +183,9 @@ pub fn entry_row(
         updated_at: Set(entry.updated_at.to_rfc3339()),
         synced_at: Set(None),
         deleted_at: Set(None),
+        letterings_nonce: Set(letterings.as_ref().map(|(sealed, _)| sealed.nonce.to_vec())),
+        letterings_updated_at: Set(letterings.as_ref().map(|(_, at)| at.to_rfc3339())),
+        letterings: Set(letterings.map(|(sealed, _)| sealed.ciphertext)),
     })
 }
 

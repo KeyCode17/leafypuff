@@ -191,3 +191,100 @@ fn unlocked_sealer() -> VaultSealer {
         .expect("the sealer unlocks");
     sealer
 }
+
+fn lettered(text: &str) -> leafypuff_core::domain::LetteringItem {
+    use leafypuff_core::domain::{LetteringItem, StyleRun, TextLettering};
+    let length = u32::try_from(text.chars().count()).expect("short text");
+    LetteringItem::Text(TextLettering {
+        key: format!("key-{text}"),
+        text: text.to_owned(),
+        runs: vec![StyleRun {
+            start: 0,
+            end: length,
+            font: "pacifico".to_owned(),
+            effect: "highlight".to_owned(),
+            color: 0xFFC2_459B,
+            upper: false,
+            extra: serde_json::Map::new(),
+        }],
+        frame: "banner".to_owned(),
+        frame_color: 0xFF8B_9A5F,
+        x: 0.25,
+        y: 0.5,
+        scale: 1.5,
+        rotation: 12.0,
+        extra: serde_json::Map::new(),
+    })
+}
+
+fn with_headers(day: u32, items: Vec<leafypuff_core::domain::LetteringItem>) -> Entry {
+    let base = entry(day, "Headed");
+    Entry {
+        letterings: items,
+        letterings_updated_at: Some(base.updated_at),
+        ..base
+    }
+}
+
+#[tokio::test]
+async fn headers_survive_save_and_reload() {
+    let (_dir, _connection, repository) = repository().await;
+    let saved = with_headers(20, vec![lettered("Friday"), lettered("hi🙂")]);
+
+    repository.save(saved.clone()).await.expect("saves");
+    let found = repository
+        .by_id(saved.id)
+        .await
+        .expect("reads")
+        .expect("exists");
+
+    assert_eq!(found.letterings, saved.letterings);
+    assert_eq!(found.letterings_updated_at, saved.letterings_updated_at);
+}
+
+#[tokio::test]
+async fn removing_every_header_stores_an_empty_sealed_list() {
+    let (_dir, connection, repository) = repository().await;
+    let first = with_headers(21, vec![lettered("Friday")]);
+    repository.save(first.clone()).await.expect("saves");
+    let later = first.updated_at + chrono::Duration::minutes(5);
+
+    repository
+        .save(Entry {
+            letterings: Vec::new(),
+            letterings_updated_at: Some(later),
+            updated_at: later,
+            ..first.clone()
+        })
+        .await
+        .expect("saves");
+
+    let row = entries::Entity::find_by_id(first.id.to_text())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert!(row.letterings.is_some());
+    let found = repository
+        .by_id(first.id)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert!(found.letterings.is_empty());
+    assert_eq!(found.letterings_updated_at, Some(later));
+}
+
+#[tokio::test]
+async fn an_entry_that_never_had_headers_stores_null() {
+    let (_dir, connection, repository) = repository().await;
+    let plain = entry(22, "Plain");
+    repository.save(plain.clone()).await.expect("saves");
+
+    let row = entries::Entity::find_by_id(plain.id.to_text())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert!(row.letterings.is_none());
+    assert!(row.letterings_updated_at.is_none());
+}

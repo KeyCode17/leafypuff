@@ -4,6 +4,7 @@ use super::error::CryptoError;
 
 pub const FIELD_TITLE: &str = "title";
 pub const FIELD_BODY: &str = "body";
+pub const FIELD_LETTERINGS: &str = "letterings";
 pub const FIELD_PHOTO: &str = "photo";
 pub const FIELD_COVER: &str = "cover";
 
