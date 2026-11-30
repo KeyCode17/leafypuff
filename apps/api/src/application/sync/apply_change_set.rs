@@ -35,14 +35,19 @@ impl ApplyChangeSet {
             incoming.body.clone(),
         );
 
-        let letterings = incoming.letterings.clone().map(|pushed| {
-            resolve_field(
-                incoming.id,
-                EncryptedField::Letterings,
-                held.as_ref().and_then(|row| row.letterings.clone()),
-                pushed,
-            )
-        });
+        let held_letterings = held.as_ref().and_then(|row| row.letterings.clone());
+        let letterings = incoming
+            .letterings
+            .clone()
+            .filter(|pushed| !same_version(held_letterings.as_ref(), pushed))
+            .map(|pushed| {
+                resolve_field(
+                    incoming.id,
+                    EncryptedField::Letterings,
+                    held_letterings.clone(),
+                    pushed,
+                )
+            });
 
         let incoming_carries_a_winner = carried_the_winner(&title.winner, &incoming.title)
             || carried_the_winner(&body.winner, &incoming.body)
@@ -52,7 +57,6 @@ impl ApplyChangeSet {
                     .as_ref()
                     .is_some_and(|pushed| carried_the_winner(&resolved.winner, pushed))
             });
-        let held_letterings = held.as_ref().and_then(|row| row.letterings.clone());
         let (merged_letterings, letterings_conflict) = match letterings {
             Some(resolved) => (Some(resolved.winner), resolved.conflict),
             None => (held_letterings, None),
@@ -77,6 +81,10 @@ impl ApplyChangeSet {
         }
         Ok(revision)
     }
+}
+
+fn same_version(held: Option<&FieldEnvelope>, pushed: &FieldEnvelope) -> bool {
+    held.is_some_and(|stored| stored.updated_at_ms == pushed.updated_at_ms)
 }
 
 fn carried_the_winner(winner: &FieldEnvelope, pushed: &FieldEnvelope) -> bool {

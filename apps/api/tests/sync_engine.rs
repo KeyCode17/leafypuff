@@ -433,3 +433,75 @@ async fn a_letterings_only_win_counts_as_a_winner() {
     );
     assert_eq!(after.title.device_id, device_a);
 }
+
+#[tokio::test]
+async fn an_unchanged_header_list_re_pushed_from_another_device_does_not_win_metadata() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device_a = Uuid::new_v4();
+    let device_b = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    let mut newer = EntryRecord {
+        letterings: Some(envelope(b"L-from-A", 1_000, device_a)),
+        ..record(account_id, id, device_a, 3_000)
+    };
+    newer.mood = Mood::Happy;
+    push_one(&sync, account_id, device_a, newer).await;
+
+    let mut stale = EntryRecord {
+        letterings: Some(envelope(b"L-resealed-by-B", 1_000, device_b)),
+        ..record(account_id, id, device_b, 2_000)
+    };
+    stale.mood = Mood::Sad;
+    push_one(&sync, account_id, device_b, stale).await;
+
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.mood, Mood::Happy);
+    assert_eq!(
+        after.letterings.map(|field| field.ciphertext),
+        Some(b"L-from-A".to_vec())
+    );
+    assert_eq!(
+        field_conflicts(&connection, account_id, "letterings").await,
+        0
+    );
+}
+
+#[tokio::test]
+async fn a_same_version_push_records_no_letterings_conflict() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    push_one(
+        &sync,
+        account_id,
+        device,
+        EntryRecord {
+            letterings: Some(envelope(b"L1", 1_000, device)),
+            ..record(account_id, id, device, 1_000)
+        },
+    )
+    .await;
+    push_one(
+        &sync,
+        account_id,
+        device,
+        EntryRecord {
+            letterings: Some(envelope(b"L1-resealed", 1_000, device)),
+            ..record(account_id, id, device, 2_000)
+        },
+    )
+    .await;
+
+    assert_eq!(
+        field_conflicts(&connection, account_id, "letterings").await,
+        0
+    );
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.title.updated_at_ms, 2_000);
+}
