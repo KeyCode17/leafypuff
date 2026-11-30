@@ -33,6 +33,29 @@ data class StickerDraft(
     val rotation: Float,
 )
 
+data class StyleRunDraft(
+    val start: UInt,
+    val end: UInt,
+    val font: String,
+    val effect: String,
+    val color: UInt,
+    val upper: Boolean,
+    val extraJson: String,
+)
+
+data class LetteringDraft(
+    val key: String,
+    val text: String,
+    val runs: List<StyleRunDraft>,
+    val frame: String,
+    val frameColor: UInt,
+    val x: Double,
+    val y: Double,
+    val scale: Double,
+    val rotation: Double,
+    val extraJson: String,
+)
+
 data class EntryDraft(
     val id: String,
     val date: LocalDate,
@@ -44,6 +67,8 @@ data class EntryDraft(
     val location: Location?,
     val photos: List<PhotoDraft>,
     val stickers: List<StickerDraft>,
+    val letterings: List<LetteringDraft> = emptyList(),
+    val foreignLetterings: List<String> = emptyList(),
 )
 
 class CoreClient private constructor(private val core: LeafyPuffCore) {

@@ -25,7 +25,7 @@ import com.leafypuff.theme.LeafyStroke
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
 
-enum class EditorTool { Sticker, Hashtag }
+enum class EditorTool { Sticker, Lettering, Hashtag }
 
 private const val AddPhotoLabel = "Add a photo"
 private val ToolbarHeight = 78.dp
@@ -81,6 +81,16 @@ fun EntryToolbar(
                     contentDescription = "Sticker tray",
                     tint = if (active) colors.accent else colors.ink2,
                     modifier = Modifier.size(StarSize),
+                )
+            }
+
+            ToolSlot(onClick = { onToggleTool(EditorTool.Lettering) }) {
+                val active = tool == EditorTool.Lettering
+                Text(
+                    text = "Aa",
+                    style = LocalLeafyTypography.current.noteTitleInput,
+                    color = if (active) colors.accentDeep else colors.ink2,
+                    modifier = Modifier.semantics { contentDescription = "Lettering" },
                 )
             }
 
