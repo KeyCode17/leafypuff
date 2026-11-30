@@ -1,6 +1,8 @@
 package com.leafypuff.ui.editor
 
 import androidx.compose.runtime.Immutable
+import com.leafypuff.core.ForeignStickerDraft
+import com.leafypuff.domain.Character
 import com.leafypuff.domain.Mood
 import com.leafypuff.ui.editor.lettering.ForeignLettering
 import com.leafypuff.ui.editor.lettering.PlacedLettering
@@ -20,5 +22,7 @@ data class EntryDraft(
     val stickers: List<PlacedSticker> = emptyList(),
     val letterings: List<PlacedLettering> = emptyList(),
     val foreignLetterings: List<ForeignLettering> = emptyList(),
+    val character: Character = Character.Bunny,
+    val foreignStickers: List<ForeignStickerDraft> = emptyList(),
     val fresh: Boolean = false,
 )
