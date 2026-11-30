@@ -56,6 +56,8 @@ data class LetteringDraft(
     val extraJson: String,
 )
 
+data class ForeignLetteringDraft(val position: UInt, val json: String)
+
 data class EntryDraft(
     val id: String,
     val date: LocalDate,
@@ -68,7 +70,7 @@ data class EntryDraft(
     val photos: List<PhotoDraft>,
     val stickers: List<StickerDraft>,
     val letterings: List<LetteringDraft> = emptyList(),
-    val foreignLetterings: List<String> = emptyList(),
+    val foreignLetterings: List<ForeignLetteringDraft> = emptyList(),
 )
 
 class CoreClient private constructor(private val core: LeafyPuffCore) {

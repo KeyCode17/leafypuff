@@ -1,6 +1,7 @@
 package com.leafypuff.data
 
 import androidx.compose.ui.graphics.Color
+import com.leafypuff.ui.editor.lettering.ForeignLettering
 import com.leafypuff.ui.editor.lettering.PlacedLettering
 import com.leafypuff.ui.editor.lettering.StyleRun
 import kotlin.test.Test
@@ -43,11 +44,11 @@ class LetteringMappingTest {
 
     @Test
     fun `foreign items are carried back unchanged`() {
-        val foreign = listOf("""{"kind":"ink","strokes":[1,2]}""")
+        val foreign = listOf(ForeignLettering(0, """{"kind":"ink","strokes":[1,2]}"""))
 
         val core = toCoreLetterings(emptyList(), foreign)
 
-        assertEquals(foreign, core.second)
+        assertEquals(foreign, core.second.map { it.toUi() })
     }
 
     @Test

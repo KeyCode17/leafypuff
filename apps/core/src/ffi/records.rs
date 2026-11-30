@@ -55,6 +55,12 @@ pub struct FfiLettering {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiForeignLettering {
+    pub position: u32,
+    pub json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FfiEntry {
     pub id: String,
     pub date: String,
@@ -67,7 +73,7 @@ pub struct FfiEntry {
     pub photos: Vec<FfiPhoto>,
     pub stickers: Vec<FfiPlacedSticker>,
     pub letterings: Vec<FfiLettering>,
-    pub foreign_letterings: Vec<String>,
+    pub foreign_letterings: Vec<FfiForeignLettering>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -170,13 +176,16 @@ impl TryFrom<FfiLettering> for TextLettering {
     }
 }
 
-fn split_letterings(items: Vec<LetteringItem>) -> (Vec<FfiLettering>, Vec<String>) {
+fn split_letterings(items: Vec<LetteringItem>) -> (Vec<FfiLettering>, Vec<FfiForeignLettering>) {
     let mut texts = Vec::new();
     let mut foreign = Vec::new();
-    for item in items {
+    for (position, item) in items.into_iter().enumerate() {
         match item {
             LetteringItem::Text(header) => texts.push(FfiLettering::from(header)),
-            LetteringItem::Foreign(value) => foreign.push(value.to_string()),
+            LetteringItem::Foreign(value) => foreign.push(FfiForeignLettering {
+                position: u32::try_from(position).unwrap_or(u32::MAX),
+                json: value.to_string(),
+            }),
         }
     }
     (texts, foreign)
@@ -184,16 +193,20 @@ fn split_letterings(items: Vec<LetteringItem>) -> (Vec<FfiLettering>, Vec<String
 
 fn join_letterings(
     texts: Vec<FfiLettering>,
-    foreign: Vec<String>,
+    mut foreign: Vec<FfiForeignLettering>,
 ) -> Result<Vec<LetteringItem>, CoreError> {
     let mut items = texts
         .into_iter()
         .map(|header| TextLettering::try_from(header).map(LetteringItem::Text))
         .collect::<Result<Vec<LetteringItem>, CoreError>>()?;
-    for raw in foreign {
-        let value = serde_json::from_str(&raw)
+    foreign.sort_by_key(|item| item.position);
+    for item in foreign {
+        let value = serde_json::from_str(&item.json)
             .map_err(|_| CoreError::Invalid(ERR_LETTERINGS_UNREADABLE.to_owned()))?;
-        items.push(LetteringItem::Foreign(value));
+        let at = usize::try_from(item.position)
+            .unwrap_or(usize::MAX)
+            .min(items.len());
+        items.insert(at, LetteringItem::Foreign(value));
     }
     Ok(items)
 }

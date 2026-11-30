@@ -75,6 +75,9 @@ data class StyleRun(
 )
 
 @Immutable
+data class ForeignLettering(val position: Int, val json: String)
+
+@Immutable
 data class PlacedLettering(
     val key: String,
     val text: String,

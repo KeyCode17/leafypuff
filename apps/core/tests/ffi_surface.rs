@@ -1,8 +1,8 @@
 #![cfg(feature = "ffi")]
 
 use leafypuff_core::ffi::{
-    FfiEntry, FfiLettering, FfiPhoto, FfiPlacedSticker, FfiStyleRun, LeafyPuffCore,
-    LeafyPuffCoreError,
+    FfiEntry, FfiForeignLettering, FfiLettering, FfiPhoto, FfiPlacedSticker, FfiStyleRun,
+    LeafyPuffCore, LeafyPuffCoreError,
 };
 
 fn draft(id: &str) -> FfiEntry {
@@ -133,7 +133,10 @@ fn ffi_round_trip_keeps_foreign_items_and_extra_fields() {
     let foreign = r#"{"kind":"ink","strokes":[1,2]}"#.to_owned();
     let record = FfiEntry {
         letterings: vec![ffi_header(6)],
-        foreign_letterings: vec![foreign.clone()],
+        foreign_letterings: vec![FfiForeignLettering {
+            position: 1,
+            json: foreign.clone(),
+        }],
         ..draft("3f2a91c0-0000-4000-8000-0000000000e1")
     };
 
@@ -152,7 +155,7 @@ fn ffi_round_trip_keeps_foreign_items_and_extra_fields() {
     assert!((header.scale - 1.5).abs() < f64::EPSILON);
     assert_eq!(back.foreign_letterings.len(), 1);
     let crossed: serde_json::Value =
-        serde_json::from_str(&back.foreign_letterings[0]).expect("json");
+        serde_json::from_str(&back.foreign_letterings[0].json).expect("json");
     assert_eq!(
         crossed,
         serde_json::json!({"kind": "ink", "strokes": [1, 2]})
@@ -190,4 +193,24 @@ fn a_scale_from_a_newer_client_is_kept() {
         unreachable!("a text header stays a text header");
     };
     assert!((header.scale - 3.5).abs() < f64::EPSILON);
+}
+
+#[test]
+fn foreign_items_keep_their_place() {
+    let ink = serde_json::json!({"kind": "ink", "strokes": [1]});
+    let text = leafypuff_core::domain::TextLettering::try_from(ffi_header(6)).expect("valid");
+    let stored = leafypuff_core::domain::Entry {
+        letterings: vec![
+            leafypuff_core::domain::LetteringItem::Foreign(ink.clone()),
+            leafypuff_core::domain::LetteringItem::Text(text),
+            leafypuff_core::domain::LetteringItem::Foreign(ink),
+        ],
+        ..leafypuff_core::domain::Entry::try_from(draft("3f2a91c0-0000-4000-8000-0000000000e4"))
+            .expect("valid")
+    };
+
+    let back =
+        leafypuff_core::domain::Entry::try_from(FfiEntry::from(stored.clone())).expect("valid");
+
+    assert_eq!(back.letterings, stored.letterings);
 }
