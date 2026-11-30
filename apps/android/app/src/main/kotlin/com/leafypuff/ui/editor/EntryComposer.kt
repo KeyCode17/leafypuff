@@ -153,7 +153,7 @@ fun EntryComposer(
             entryDate = draft.date,
             character = draft.character,
             onPick = { mood, character ->
-                draft = draft.copy(mood = mood, character = character)
+                draft = draft.picked(mood, character)
                 editing = true
             },
             onClose = onClose,

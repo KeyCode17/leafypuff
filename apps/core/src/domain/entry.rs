@@ -45,6 +45,7 @@ pub struct Entry {
     pub date: NaiveDate,
     pub mood: Mood,
     pub character: Character,
+    pub foreign_character: Option<String>,
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,

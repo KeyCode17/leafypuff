@@ -33,6 +33,7 @@ fun CoreDraft.toUiDraft(): UiDraft = UiDraft(
     letterings = letterings.map { it.toPlaced() },
     foreignLetterings = foreignLetterings.map { it.toUi() },
     character = character.toDomain(),
+    foreignCharacter = foreignCharacter,
     foreignStickers = foreignStickers,
 )
 
@@ -52,6 +53,7 @@ fun UiDraft.toCoreDraft(photoIds: List<String>): CoreDraft = CoreDraft(
     },
     stickers = stickers.map { it.toCoreSticker() },
     character = character.toCore(),
+    foreignCharacter = foreignCharacter,
     foreignStickers = foreignStickers,
 ).let { draft ->
     val (texts, foreign) = toCoreLetterings(letterings, foreignLetterings)

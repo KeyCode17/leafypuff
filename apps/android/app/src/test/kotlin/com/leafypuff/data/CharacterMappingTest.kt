@@ -4,6 +4,7 @@ import com.leafypuff.core.ForeignStickerDraft
 import com.leafypuff.domain.Character
 import com.leafypuff.domain.Mood
 import com.leafypuff.ui.editor.EntryDraft
+import com.leafypuff.ui.editor.picked
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,5 +41,29 @@ class CharacterMappingTest {
         assertEquals(Character.Turtle, back.character)
         assertEquals(listOf(dragon), back.foreignStickers)
         assertEquals(Character.Turtle, core.toEntry().character)
+    }
+
+    @Test
+    fun anUnknownCharacterRidesAlongUntilOneIsPicked() {
+        val draft = EntryDraft(
+            id = "e2",
+            date = LocalDate(2026, 12, 1),
+            mood = Mood.Happy,
+            title = "Fox day",
+            body = "",
+            tags = emptyList(),
+            weather = null,
+            location = null,
+            foreignCharacter = "fox",
+        )
+
+        val back = draft.toCoreDraft(emptyList()).toUiDraft()
+        val picked = back.picked(Mood.Calm, Character.Cat)
+
+        assertEquals("fox", draft.toCoreDraft(emptyList()).foreignCharacter)
+        assertEquals("fox", back.foreignCharacter)
+        assertEquals(null, picked.foreignCharacter)
+        assertEquals(Character.Cat, picked.character)
+        assertEquals(Mood.Calm, picked.mood)
     }
 }

@@ -34,6 +34,7 @@ async fn repository() -> (
 fn entry(day: u32, title: &str) -> Entry {
     let at = Utc.with_ymd_and_hms(2026, 8, day, 8, 0, 0).unwrap();
     Entry {
+        foreign_character: None,
         foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
@@ -412,4 +413,65 @@ async fn an_unknown_sticker_survives_a_save() {
     assert!((row.x - 0.3).abs() < f32::EPSILON);
     assert!((row.size - 80.0).abs() < f32::EPSILON);
     assert!((row.rotation - 15.0).abs() < f32::EPSILON);
+}
+
+#[tokio::test]
+async fn an_unknown_character_survives_a_save() {
+    let (_dir, connection, repository) = repository().await;
+    let saved = entry(26, "Fox day");
+    repository.save(saved.clone()).await.expect("saves");
+    entries::ActiveModel {
+        id: ActiveValue::Unchanged(saved.id.to_text()),
+        character: ActiveValue::Set(Some("fox".to_owned())),
+        ..Default::default()
+    }
+    .update(&connection)
+    .await
+    .expect("a later version's character lands");
+    let found = repository
+        .by_id(saved.id)
+        .await
+        .expect("reads")
+        .expect("exists");
+
+    repository
+        .save(Entry {
+            title: "Fox day, edited".to_owned(),
+            ..found
+        })
+        .await
+        .expect("saves");
+
+    let row = entries::Entity::find_by_id(saved.id.to_text())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert_eq!(row.character.as_deref(), Some("fox"));
+}
+
+#[tokio::test]
+async fn picking_a_character_replaces_an_unknown_one() {
+    let (_dir, connection, repository) = repository().await;
+    let saved = Entry {
+        foreign_character: Some("fox".to_owned()),
+        ..entry(27, "Fox day")
+    };
+    repository.save(saved.clone()).await.expect("saves");
+
+    repository
+        .save(Entry {
+            character: Character::Cat,
+            foreign_character: None,
+            ..saved.clone()
+        })
+        .await
+        .expect("saves");
+
+    let row = entries::Entity::find_by_id(saved.id.to_text())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("exists");
+    assert_eq!(row.character.as_deref(), Some("cat"));
 }

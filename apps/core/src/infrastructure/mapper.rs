@@ -104,6 +104,10 @@ pub fn assemble(
         date: read_date(&entry.date)?,
         mood: Mood::parse(&entry.mood)?,
         character: Character::read(entry.character.as_deref()),
+        foreign_character: entry
+            .character
+            .clone()
+            .filter(|raw| Character::parse(raw).is_err()),
         title: read_field(
             sealer,
             id,
@@ -171,7 +175,12 @@ pub fn entry_row(
         letterings_nonce: Set(letterings.as_ref().map(|(sealed, _)| sealed.nonce.to_vec())),
         letterings_updated_at: Set(letterings.as_ref().map(|(_, at)| at.to_rfc3339())),
         letterings: Set(letterings.map(|(sealed, _)| sealed.ciphertext)),
-        character: Set(Some(entry.character.as_str().to_owned())),
+        character: Set(Some(
+            entry
+                .foreign_character
+                .clone()
+                .unwrap_or_else(|| entry.character.as_str().to_owned()),
+        )),
     })
 }
 

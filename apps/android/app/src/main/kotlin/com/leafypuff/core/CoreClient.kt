@@ -82,6 +82,7 @@ data class EntryDraft(
     val letterings: List<LetteringDraft> = emptyList(),
     val foreignLetterings: List<ForeignLetteringDraft> = emptyList(),
     val character: Character = Character.BUNNY,
+    val foreignCharacter: String? = null,
     val foreignStickers: List<ForeignStickerDraft> = emptyList(),
 )
 

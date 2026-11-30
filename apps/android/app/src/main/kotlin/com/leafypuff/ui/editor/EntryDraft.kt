@@ -23,6 +23,10 @@ data class EntryDraft(
     val letterings: List<PlacedLettering> = emptyList(),
     val foreignLetterings: List<ForeignLettering> = emptyList(),
     val character: Character = Character.Bunny,
+    val foreignCharacter: String? = null,
     val foreignStickers: List<ForeignStickerDraft> = emptyList(),
     val fresh: Boolean = false,
 )
+
+fun EntryDraft.picked(mood: Mood, character: Character): EntryDraft =
+    copy(mood = mood, character = character, foreignCharacter = null)

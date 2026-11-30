@@ -36,6 +36,7 @@ fn photo(id: &str) -> PhotoRef {
 fn entry(photos: Vec<PhotoRef>) -> Entry {
     let now = Utc::now();
     Entry {
+        foreign_character: None,
         foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),

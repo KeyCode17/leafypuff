@@ -8,6 +8,7 @@ use leafypuff_core::infrastructure::{FixedClock, InMemoryEntryRepository, System
 fn entry(title: &str, body: &str) -> Entry {
     let now = Utc::now();
     Entry {
+        foreign_character: None,
         foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
