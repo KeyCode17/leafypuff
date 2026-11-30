@@ -38,7 +38,77 @@ pub struct TextLettering {
     pub extra: Map<String, Value>,
 }
 
+const FALLBACK_INK: u32 = 0xFF3A_434C;
+
 impl TextLettering {
+    pub fn repaired(self) -> Self {
+        if self.runs_cover() {
+            return self;
+        }
+        let length = u32::try_from(self.text.chars().count()).unwrap_or(u32::MAX);
+        let mut sorted = self.runs.clone();
+        sorted.sort_by_key(|run| run.start);
+        let mut runs: Vec<StyleRun> = Vec::new();
+        for run in sorted {
+            let start = run.start.min(length);
+            let end = run.end.min(length);
+            if end <= start {
+                continue;
+            }
+            let reached = runs.last().map(|last| last.end);
+            match reached {
+                Some(edge) if start <= edge => {
+                    if end > edge {
+                        runs.push(StyleRun {
+                            start: edge,
+                            end,
+                            ..run
+                        });
+                    }
+                }
+                Some(_) => {
+                    if let Some(last) = runs.last_mut() {
+                        last.end = start;
+                    }
+                    runs.push(StyleRun { start, end, ..run });
+                }
+                None => runs.push(StyleRun {
+                    start: 0,
+                    end,
+                    ..run
+                }),
+            }
+        }
+        match runs.last_mut() {
+            Some(last) => last.end = length,
+            None if length > 0 => runs.push(StyleRun {
+                start: 0,
+                end: length,
+                font: String::new(),
+                effect: "plain".to_owned(),
+                color: FALLBACK_INK,
+                upper: false,
+                extra: Map::new(),
+            }),
+            None => {}
+        }
+        Self { runs, ..self }
+    }
+
+    fn runs_cover(&self) -> bool {
+        let Ok(length) = u32::try_from(self.text.chars().count()) else {
+            return false;
+        };
+        let mut cursor = 0;
+        for run in &self.runs {
+            if run.start != cursor || run.end <= run.start {
+                return false;
+            }
+            cursor = run.end;
+        }
+        cursor == length
+    }
+
     pub fn validate(&self) -> Result<(), CoreError> {
         if !(LETTERING_SCALE_MIN..=LETTERING_SCALE_MAX).contains(&self.scale) {
             return Err(CoreError::Invalid(ERR_LETTERING_SCALE.to_owned()));

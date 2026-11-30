@@ -160,16 +160,34 @@ fn ffi_round_trip_keeps_foreign_items_and_extra_fields() {
 }
 
 #[test]
-fn an_invalid_run_from_the_app_is_refused() {
+fn a_header_whose_runs_fall_short_is_repaired_not_refused() {
     let record = FfiEntry {
         letterings: vec![ffi_header(5)],
         ..draft("3f2a91c0-0000-4000-8000-0000000000e2")
     };
 
-    let result = leafypuff_core::domain::Entry::try_from(record);
+    let entry = leafypuff_core::domain::Entry::try_from(record).expect("the entry still saves");
 
-    assert!(matches!(
-        result,
-        Err(leafypuff_core::domain::CoreError::Invalid(_))
-    ));
+    let leafypuff_core::domain::LetteringItem::Text(header) = &entry.letterings[0] else {
+        unreachable!("a text header stays a text header");
+    };
+    assert!(header.validate().is_ok());
+    assert_eq!(header.runs.last().map(|run| run.end), Some(6));
+}
+
+#[test]
+fn a_scale_from_a_newer_client_is_kept() {
+    let mut wide = ffi_header(6);
+    wide.scale = 3.5;
+    let record = FfiEntry {
+        letterings: vec![wide],
+        ..draft("3f2a91c0-0000-4000-8000-0000000000e3")
+    };
+
+    let entry = leafypuff_core::domain::Entry::try_from(record).expect("the entry still saves");
+
+    let leafypuff_core::domain::LetteringItem::Text(header) = &entry.letterings[0] else {
+        unreachable!("a text header stays a text header");
+    };
+    assert!((header.scale - 3.5).abs() < f64::EPSILON);
 }

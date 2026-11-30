@@ -6,7 +6,8 @@ fun newLetteringKey(): String = UUID.randomUUID().toString()
 
 fun toCharIndex(text: String, utf16: Int): Int = text.codePointCount(0, utf16.coerceIn(0, text.length))
 
-fun toUtf16Index(text: String, chars: Int): Int = text.offsetByCodePoints(0, chars)
+fun toUtf16Index(text: String, chars: Int): Int =
+    text.offsetByCodePoints(0, chars.coerceIn(0, text.codePointCount(0, text.length)))
 
 fun dropLettering(word: String, index: Int, at: Pair<Double, Double>): PlacedLettering {
     val split = minOf(3, word.length)
