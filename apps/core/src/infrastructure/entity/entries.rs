@@ -18,6 +18,9 @@ pub struct Model {
     pub updated_at: String,
     pub synced_at: Option<String>,
     pub deleted_at: Option<String>,
+    pub letterings: Option<Vec<u8>>,
+    pub letterings_nonce: Option<Vec<u8>>,
+    pub letterings_updated_at: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

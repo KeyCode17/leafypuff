@@ -16,6 +16,9 @@ pub enum Entries {
     CreatedAt,
     UpdatedAt,
     DeletedAt,
+    Letterings,
+    LetteringsNonce,
+    LetteringsUpdatedAt,
 }
 
 #[derive(DeriveIden)]

@@ -207,6 +207,9 @@ fn inbound(row: &Value) -> Result<Inbound, CoreError> {
             updated_at: ActiveValue::Set(updated_at.clone()),
             synced_at: ActiveValue::Set(Some(updated_at)),
             deleted_at: ActiveValue::Set(None),
+            letterings: ActiveValue::NotSet,
+            letterings_nonce: ActiveValue::NotSet,
+            letterings_updated_at: ActiveValue::NotSet,
         }),
         carried,
     ))

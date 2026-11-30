@@ -11,6 +11,7 @@ mod m20260902_093257_photo_placement;
 mod m20260902_143831_profile;
 mod m20260902_222812_placed_crop;
 mod m20260903_071430_entry_deleted_at;
+mod m20261130_172437_entry_letterings;
 
 pub use idens::{Entries, Photos, Stickers, Tags};
 
@@ -30,6 +31,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260902_143831_profile::Migration),
             Box::new(m20260902_222812_placed_crop::Migration),
             Box::new(m20260903_071430_entry_deleted_at::Migration),
+            Box::new(m20261130_172437_entry_letterings::Migration),
         ]
     }
 }

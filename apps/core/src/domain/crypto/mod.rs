@@ -10,7 +10,7 @@ pub mod seal;
 pub mod vault;
 
 pub use aad::FieldContext;
-pub use aad::{FIELD_BODY, FIELD_COVER, FIELD_PHOTO, FIELD_TITLE};
+pub use aad::{FIELD_BODY, FIELD_COVER, FIELD_LETTERINGS, FIELD_PHOTO, FIELD_TITLE};
 pub use blob::{open_blob, seal_blob};
 pub use error::CryptoError;
 pub use keys::KEY_LEN;

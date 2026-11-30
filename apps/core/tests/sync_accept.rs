@@ -39,6 +39,9 @@ fn inbound_entry() -> entries::ActiveModel {
         updated_at: ActiveValue::Set(STAMP.to_owned()),
         synced_at: ActiveValue::Set(Some(STAMP.to_owned())),
         deleted_at: ActiveValue::Set(None),
+        letterings: ActiveValue::NotSet,
+        letterings_nonce: ActiveValue::NotSet,
+        letterings_updated_at: ActiveValue::NotSet,
     }
 }
 
