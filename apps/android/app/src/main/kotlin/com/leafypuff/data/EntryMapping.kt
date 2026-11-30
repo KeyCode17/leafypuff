@@ -30,7 +30,7 @@ fun CoreDraft.toUiDraft(): UiDraft = UiDraft(
     location = location?.label(),
     stickers = stickers.map { it.toPlaced() },
     letterings = letterings.map { it.toPlaced() },
-    foreignLetterings = foreignLetterings,
+    foreignLetterings = foreignLetterings.map { it.toUi() },
 )
 
 fun CoreDraft.photoIds(): List<String> = photos.sortedBy { it.ordinal }.map { it.id }

@@ -22,7 +22,7 @@ internal fun EntryDraft.toRecord(): FfiEntry {
             FfiPlacedSticker(it.key, it.sticker, it.x, it.y, it.size, it.rotation)
         },
         letterings = letterings.map { it.toRecord() },
-        foreignLetterings = foreignLetterings,
+        foreignLetterings = foreignLetterings.map { FfiForeignLettering(it.position, it.json) },
         createdAt = stamp,
         updatedAt = stamp,
     )
@@ -42,7 +42,7 @@ internal fun FfiEntry.toDraft(): EntryDraft = EntryDraft(
         StickerDraft(it.key, it.sticker, it.x, it.y, it.size, it.rotation)
     },
     letterings = letterings.map { it.toDraft() },
-    foreignLetterings = foreignLetterings,
+    foreignLetterings = foreignLetterings.map { ForeignLetteringDraft(it.position, it.json) },
 )
 
 internal fun LetteringDraft.toRecord(): FfiLettering = FfiLettering(
