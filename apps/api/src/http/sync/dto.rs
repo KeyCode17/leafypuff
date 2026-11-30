@@ -33,6 +33,8 @@ pub struct RecordRequest {
     pub deleted_at_ms: Option<i64>,
     pub title: EnvelopeRequest,
     pub body: EnvelopeRequest,
+    #[serde(default)]
+    pub letterings: Option<EnvelopeRequest>,
 }
 
 #[derive(Serialize)]
@@ -50,6 +52,8 @@ pub struct RecordResponse {
     pub deleted_at_ms: Option<i64>,
     pub title: EnvelopeResponse,
     pub body: EnvelopeResponse,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub letterings: Option<EnvelopeResponse>,
 }
 
 #[derive(Deserialize)]

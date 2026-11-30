@@ -30,7 +30,7 @@ pub fn record(account_id: Uuid, request: RecordRequest) -> Result<EntryRecord, S
         deleted_at_ms: request.deleted_at_ms,
         title: envelope(request.title)?,
         body: envelope(request.body)?,
-        letterings: None,
+        letterings: request.letterings.map(envelope).transpose()?,
     })
 }
 
@@ -49,6 +49,7 @@ pub fn record_response(record: EntryRecord) -> RecordResponse {
         deleted_at_ms: record.deleted_at_ms,
         title: envelope_response(record.title),
         body: envelope_response(record.body),
+        letterings: record.letterings.map(envelope_response),
     }
 }
 

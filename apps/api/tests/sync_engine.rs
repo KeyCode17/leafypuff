@@ -300,3 +300,136 @@ async fn a_stored_entry_keeps_its_letterings_envelope() {
         .expect("the entry exists");
     assert_eq!(bare.letterings, None);
 }
+
+async fn field_conflicts(connection: &DatabaseConnection, account_id: Uuid, field: &str) -> i64 {
+    let row = connection
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT count(*) AS total FROM sync_field_conflicts WHERE account_id = $1 AND field = $2",
+            [account_id.into(), field.into()],
+        ))
+        .await
+        .expect("the count must run")
+        .expect("the count returns a row");
+    row.try_get("", "total").expect("the count is a bigint")
+}
+
+async fn push_one(sync: &SyncServices, account_id: Uuid, device: Uuid, row: EntryRecord) {
+    sync.push()
+        .execute(account_id, device, &Uuid::new_v4().to_string(), vec![row])
+        .await
+        .expect("the push must land");
+}
+
+async fn stored(connection: &DatabaseConnection, account_id: Uuid, id: Uuid) -> EntryRecord {
+    PgEntryStore::new(connection.clone())
+        .load(account_id, id)
+        .await
+        .expect("the load runs")
+        .expect("the entry exists")
+}
+
+#[tokio::test]
+async fn a_push_without_letterings_keeps_the_held_letterings() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    let held = envelope(b"L1", 1_000, device);
+
+    push_one(
+        &sync,
+        account_id,
+        device,
+        EntryRecord {
+            letterings: Some(held.clone()),
+            ..record(account_id, id, device, 1_000)
+        },
+    )
+    .await;
+    push_one(
+        &sync,
+        account_id,
+        device,
+        record(account_id, id, device, 2_000),
+    )
+    .await;
+
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.letterings, Some(held));
+    assert_eq!(after.title.updated_at_ms, 2_000);
+}
+
+#[tokio::test]
+async fn letterings_resolve_per_field() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device_a = Uuid::new_v4();
+    let device_b = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    let held = envelope(b"L1", 2_000, device_a);
+
+    push_one(
+        &sync,
+        account_id,
+        device_a,
+        EntryRecord {
+            letterings: Some(held.clone()),
+            ..record(account_id, id, device_a, 1_000)
+        },
+    )
+    .await;
+    push_one(
+        &sync,
+        account_id,
+        device_b,
+        EntryRecord {
+            letterings: Some(envelope(b"L2", 1_000, device_b)),
+            ..record(account_id, id, device_b, 3_000)
+        },
+    )
+    .await;
+
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.letterings, Some(held));
+    assert_eq!(after.title.device_id, device_b);
+    assert_eq!(after.body.device_id, device_b);
+    assert_eq!(
+        field_conflicts(&connection, account_id, "letterings").await,
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_letterings_only_win_counts_as_a_winner() {
+    let Some((sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let device_a = Uuid::new_v4();
+    let device_b = Uuid::new_v4();
+    let id = Uuid::new_v4();
+
+    push_one(
+        &sync,
+        account_id,
+        device_a,
+        record(account_id, id, device_a, 2_000),
+    )
+    .await;
+    let mut incoming = EntryRecord {
+        letterings: Some(envelope(b"L2", 3_000, device_b)),
+        ..record(account_id, id, device_b, 1_000)
+    };
+    incoming.mood = Mood::Happy;
+    push_one(&sync, account_id, device_b, incoming).await;
+
+    let after = stored(&connection, account_id, id).await;
+    assert_eq!(after.mood, Mood::Happy);
+    assert_eq!(
+        after.letterings.map(|field| field.ciphertext),
+        Some(b"L2".to_vec())
+    );
+    assert_eq!(after.title.device_id, device_a);
+}
