@@ -17,6 +17,7 @@ mod m20260901_112525_entry_photo_refs;
 mod m20260901_130408_entry_weather_and_location;
 mod m20260902_051706_account_pending_email;
 mod m20260902_143831_account_profile;
+mod m20261130_171155_entry_letterings;
 
 pub struct Migrator;
 
@@ -41,6 +42,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20260901_130408_entry_weather_and_location::Migration),
             Box::new(m20260902_051706_account_pending_email::Migration),
             Box::new(m20260902_143831_account_profile::Migration),
+            Box::new(m20261130_171155_entry_letterings::Migration),
         ]
     }
 }

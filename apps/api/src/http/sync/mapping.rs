@@ -30,6 +30,7 @@ pub fn record(account_id: Uuid, request: RecordRequest) -> Result<EntryRecord, S
         deleted_at_ms: request.deleted_at_ms,
         title: envelope(request.title)?,
         body: envelope(request.body)?,
+        letterings: None,
     })
 }
 

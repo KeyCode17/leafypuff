@@ -46,6 +46,7 @@ impl ApplyChangeSet {
             deleted_at_ms: tombstone(held.as_ref(), &incoming),
             title: title.winner,
             body: body.winner,
+            letterings: held.as_ref().and_then(|row| row.letterings.clone()),
             ..metadata(held, incoming, incoming_carries_a_winner)
         };
         self.entries.upsert(merged).await?;

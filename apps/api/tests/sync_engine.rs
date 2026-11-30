@@ -3,7 +3,7 @@ use std::sync::Arc;
 use api_migration::{Migrator, MigratorTrait};
 use leafypuff_api::application::sync::SyncServices;
 use leafypuff_api::domain::iam::{Account, AccountRepository};
-use leafypuff_api::domain::sync::{EntryRecord, FieldEnvelope, SyncCursor};
+use leafypuff_api::domain::sync::{EntryRecord, EntryStore, FieldEnvelope, SyncCursor};
 use leafypuff_api::infrastructure::iam::PgAccountRepository;
 use leafypuff_api::infrastructure::sync::{
     PgCheckpointStore, PgConflictSink, PgEntryStore, PgIdempotencyStore, PgWrappedKeyStore,
@@ -83,6 +83,7 @@ fn record(account_id: Uuid, id: Uuid, device_id: Uuid, at: i64) -> EntryRecord {
         deleted_at_ms: None,
         title: envelope(b"sealed-title", at, device_id),
         body: envelope(b"sealed-body", at, device_id),
+        letterings: None,
     }
 }
 
@@ -260,4 +261,42 @@ async fn a_conflict_row_holds_a_hash_and_a_byte_length_and_no_text() {
         i64::try_from(b"losing-title".len()).expect("the length fits")
     );
     assert!(!hash.contains("losing"));
+}
+
+#[tokio::test]
+async fn a_stored_entry_keeps_its_letterings_envelope() {
+    let Some((_sync, account_id, connection)) = world().await else {
+        return;
+    };
+    let store = PgEntryStore::new(connection);
+    let device = Uuid::new_v4();
+    let with_headers = Uuid::new_v4();
+    let without_headers = Uuid::new_v4();
+
+    let sealed = EntryRecord {
+        letterings: Some(envelope(b"L", 3_000, device)),
+        ..record(account_id, with_headers, device, 1_000)
+    };
+    store
+        .upsert(sealed.clone())
+        .await
+        .expect("the sealed entry lands");
+    store
+        .upsert(record(account_id, without_headers, device, 1_000))
+        .await
+        .expect("the plain entry lands");
+
+    let loaded = store
+        .load(account_id, with_headers)
+        .await
+        .expect("the load runs")
+        .expect("the entry exists");
+    assert_eq!(loaded.letterings, sealed.letterings);
+
+    let bare = store
+        .load(account_id, without_headers)
+        .await
+        .expect("the load runs")
+        .expect("the entry exists");
+    assert_eq!(bare.letterings, None);
 }
