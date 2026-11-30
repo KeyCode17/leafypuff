@@ -86,6 +86,7 @@ fn cover_is_the_ordinal_zero_photo_and_nothing_else() {
     };
     let now = Utc::now();
     let entry = Entry {
+        foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, 31).expect("a real date"),
@@ -134,4 +135,19 @@ fn character_read_falls_back_to_bunny() {
 #[test]
 fn character_parse_refuses_unknown() {
     assert!(Character::parse("dragon").is_err());
+}
+
+#[test]
+fn cat_and_turtle_mood_stickers_parse() {
+    assert_eq!(Sticker::ALL.len(), 44);
+    for sticker in Sticker::ALL {
+        assert_eq!(Sticker::parse(sticker.as_str()).ok(), Some(sticker));
+    }
+    assert_eq!(Sticker::parse("catLonely").ok(), Some(Sticker::CatLonely));
+    assert_eq!(
+        Sticker::parse("turtleLoved").ok(),
+        Some(Sticker::TurtleLoved)
+    );
+    assert_eq!(Sticker::parse("catHappy").ok(), Some(Sticker::CatHappy));
+    assert_eq!(Sticker::TurtleHappy.as_str(), "turtleHappy");
 }

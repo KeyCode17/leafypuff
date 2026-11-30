@@ -34,6 +34,7 @@ async fn repository() -> (
 fn entry(day: u32, title: &str) -> Entry {
     let at = Utc.with_ymd_and_hms(2026, 8, day, 8, 0, 0).unwrap();
     Entry {
+        foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, day).expect("a real date"),
@@ -342,4 +343,73 @@ async fn an_old_row_reads_as_bunny() {
 #[tokio::test]
 async fn an_unknown_character_reads_as_bunny() {
     assert_eq!(stored_character(Some("dragon")).await, Character::Bunny);
+}
+
+async fn with_a_dragon_sticker() -> (
+    tempfile::TempDir,
+    DatabaseConnection,
+    SqliteEntryRepository<VaultSealer>,
+    Entry,
+) {
+    let (dir, connection, repository) = repository().await;
+    let saved = entry(25, "Dragon day");
+    repository.save(saved.clone()).await.expect("saves");
+    stickers::Entity::insert(stickers::ActiveModel {
+        id: ActiveValue::Set("dragon-1".to_owned()),
+        entry_id: ActiveValue::Set(saved.id.to_text()),
+        kind: ActiveValue::Set("dragonWave".to_owned()),
+        x: ActiveValue::Set(0.3),
+        y: ActiveValue::Set(0.7),
+        size: ActiveValue::Set(80.0),
+        rotation: ActiveValue::Set(15.0),
+    })
+    .exec(&connection)
+    .await
+    .expect("a later version's sticker row lands");
+    (dir, connection, repository, saved)
+}
+
+#[tokio::test]
+async fn an_unknown_sticker_does_not_stop_the_entry() {
+    let (_dir, _connection, repository, saved) = with_a_dragon_sticker().await;
+
+    let found = repository
+        .by_id(saved.id)
+        .await
+        .expect("the entry still reads")
+        .expect("exists");
+
+    assert_eq!(found.stickers, saved.stickers);
+    assert_eq!(found.foreign_stickers.len(), 1);
+    assert_eq!(found.foreign_stickers[0].kind, "dragonWave");
+    assert_eq!(found.foreign_stickers[0].key, "dragon-1");
+}
+
+#[tokio::test]
+async fn an_unknown_sticker_survives_a_save() {
+    let (_dir, connection, repository, saved) = with_a_dragon_sticker().await;
+    let found = repository
+        .by_id(saved.id)
+        .await
+        .expect("reads")
+        .expect("exists");
+
+    repository
+        .save(Entry {
+            title: "Dragon day, edited".to_owned(),
+            ..found
+        })
+        .await
+        .expect("saves");
+
+    let row = stickers::Entity::find_by_id("dragon-1".to_owned())
+        .one(&connection)
+        .await
+        .expect("reads")
+        .expect("the unknown sticker is still stored");
+    assert_eq!(row.kind, "dragonWave");
+    assert_eq!(row.entry_id, saved.id.to_text());
+    assert!((row.x - 0.3).abs() < f32::EPSILON);
+    assert!((row.size - 80.0).abs() < f32::EPSILON);
+    assert!((row.rotation - 15.0).abs() < f32::EPSILON);
 }

@@ -198,6 +198,7 @@ async fn device(vault: Option<KeyVault>) -> (Device, KeyVault) {
 
 fn entry(id: EntryId, at: chrono::DateTime<chrono::Utc>) -> Entry {
     Entry {
+        foreign_stickers: Vec::new(),
         id,
         date: chrono::NaiveDate::from_ymd_opt(2026, 9, 1).expect("a real date"),
         mood: Mood::Calm,

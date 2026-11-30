@@ -17,6 +17,7 @@ const WHOLE_DIARY: u32 = 100;
 fn entry(photos: Vec<PhotoRef>) -> Entry {
     let now = Utc::now();
     Entry {
+        foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, 31).expect("a real date"),

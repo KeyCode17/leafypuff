@@ -90,6 +90,11 @@ impl<S: FieldSealer + Send + Sync> EntryRepository for SqliteEntryRepository<S> 
                 .exec(&transaction)
                 .await?;
         }
+        for sticker in &saved.foreign_stickers {
+            stickers::Entity::insert(mapper::foreign_sticker_row(&id, sticker))
+                .exec(&transaction)
+                .await?;
+        }
         for tag in &saved.tags {
             tags::Entity::insert(mapper::tag_row(&id, tag))
                 .exec(&transaction)

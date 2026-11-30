@@ -11,6 +11,7 @@ fn today() -> NaiveDate {
 fn entry(day: u32, mood: Mood, tags: &[&str]) -> Entry {
     let stamp = chrono::Utc::now();
     Entry {
+        foreign_stickers: Vec::new(),
         character: leafypuff_core::domain::Character::Bunny,
         id: EntryId::new(),
         date: NaiveDate::from_ymd_opt(2026, 8, day).expect("august day"),

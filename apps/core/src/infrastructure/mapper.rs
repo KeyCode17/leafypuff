@@ -4,8 +4,8 @@ use sea_orm::{ActiveValue, Set};
 use crate::domain::crypto::{FIELD_BODY, FIELD_LETTERINGS, FIELD_TITLE};
 use crate::domain::error::{ERR_DATE_UNREADABLE, ERR_TEXT_UNREADABLE, ERR_TIMESTAMP_UNREADABLE};
 use crate::domain::{
-    Character, CoreError, Entry, EntryId, FieldSealer, LetteringItem, Location, Mood, PhotoRef,
-    PlacedSticker, Sticker, Weather, decode_letterings, encode_letterings,
+    Character, CoreError, Entry, EntryId, FieldSealer, ForeignSticker, LetteringItem, Location,
+    Mood, PhotoRef, PlacedSticker, Sticker, Weather, decode_letterings, encode_letterings,
 };
 
 use super::entity::{entries, photos, stickers, tags};
@@ -72,21 +72,6 @@ impl TryFrom<photos::Model> for PhotoRef {
     }
 }
 
-impl TryFrom<stickers::Model> for PlacedSticker {
-    type Error = CoreError;
-
-    fn try_from(row: stickers::Model) -> Result<Self, Self::Error> {
-        Ok(Self::new(
-            row.id,
-            Sticker::parse(&row.kind)?,
-            row.x,
-            row.y,
-            row.size,
-            row.rotation,
-        ))
-    }
-}
-
 pub fn assemble(
     entry: entries::Model,
     photo_rows: Vec<photos::Model>,
@@ -102,6 +87,7 @@ pub fn assemble(
         None => None,
         Some(ref raw) => Some(Location::parse(raw)?),
     };
+    let (stickers, foreign_stickers) = split_stickers(sticker_rows);
     let mut photos = photo_rows
         .into_iter()
         .map(PhotoRef::try_from)
@@ -138,10 +124,8 @@ pub fn assemble(
         weather,
         location,
         photos,
-        stickers: sticker_rows
-            .into_iter()
-            .map(PlacedSticker::try_from)
-            .collect::<Result<Vec<PlacedSticker>, CoreError>>()?,
+        stickers,
+        foreign_stickers,
         letterings,
         letterings_updated_at,
         created_at: read_timestamp(&entry.created_at)?,
@@ -209,6 +193,44 @@ pub fn photo_row(entry_id: &str, photo: &PhotoRef) -> photos::ActiveModel {
         place_crop_y: ActiveValue::NotSet,
         place_crop_width: ActiveValue::NotSet,
         place_ratio: ActiveValue::NotSet,
+    }
+}
+
+fn split_stickers(rows: Vec<stickers::Model>) -> (Vec<PlacedSticker>, Vec<ForeignSticker>) {
+    let mut known = Vec::new();
+    let mut foreign = Vec::new();
+    for row in rows {
+        match Sticker::parse(&row.kind) {
+            Ok(sticker) => known.push(PlacedSticker::new(
+                row.id,
+                sticker,
+                row.x,
+                row.y,
+                row.size,
+                row.rotation,
+            )),
+            Err(_) => foreign.push(ForeignSticker {
+                key: row.id,
+                kind: row.kind,
+                x: row.x,
+                y: row.y,
+                size: row.size,
+                rotation: row.rotation,
+            }),
+        }
+    }
+    (known, foreign)
+}
+
+pub fn foreign_sticker_row(entry_id: &str, sticker: &ForeignSticker) -> stickers::ActiveModel {
+    stickers::ActiveModel {
+        id: Set(sticker.key.clone()),
+        entry_id: Set(entry_id.to_owned()),
+        kind: Set(sticker.kind.clone()),
+        x: Set(sticker.x),
+        y: Set(sticker.y),
+        size: Set(sticker.size),
+        rotation: Set(sticker.rotation),
     }
 }
 
