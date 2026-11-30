@@ -3,6 +3,7 @@ pub mod crop;
 pub mod crypto;
 pub mod entry;
 pub mod error;
+pub mod lettering;
 pub mod mood;
 pub mod photo;
 pub mod ports;
@@ -16,6 +17,10 @@ pub use auth::{Challenge, Rejection, Session};
 pub use crop::{COVER_MAX_HEIGHT, COVER_MAX_WIDTH, CropBox, cover_size, top_anchored_cover};
 pub use entry::{Entry, EntryId};
 pub use error::CoreError;
+pub use lettering::{
+    LETTERING_SCALE_MAX, LETTERING_SCALE_MIN, LetteringItem, StyleRun, TextLettering,
+    decode_letterings, encode_letterings,
+};
 pub use mood::{Mood, MoodGroup};
 pub use photo::{COVER_ORDINAL, PhotoKind, PhotoRef};
 pub use ports::{

@@ -12,10 +12,10 @@ default = []
 test-support = []
 sqlite = ["dep:sea-orm", "dep:core-migration", "dep:sea-orm-migration"]
 # The archive writer. Only a build that exports links it.
-export = ["dep:zip", "dep:serde_json"]
+export = ["dep:zip"]
 # The sync client is the only reason the device links an http stack. Keeping it behind a feature
 # means a build that never syncs does not carry rustls into the .so.
-sync = ["sqlite", "dep:reqwest", "dep:serde_json"]
+sync = ["sqlite", "dep:reqwest"]
 ffi = ["sqlite", "sync", "export", "dep:uniffi", "dep:tokio"]
 ffi-bindgen = ["ffi", "uniffi/cli"]
 
@@ -48,7 +48,7 @@ reqwest = { workspace = true, optional = true }
 sea-orm = { workspace = true, features = ["sqlx-sqlite"], optional = true }
 sea-orm-migration = { workspace = true, features = ["sqlx-sqlite"], optional = true }
 serde = { workspace = true }
-serde_json = { workspace = true, optional = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, optional = true }

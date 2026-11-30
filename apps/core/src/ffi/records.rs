@@ -132,6 +132,8 @@ impl TryFrom<FfiEntry> for Entry {
                     )
                 })
                 .collect(),
+            letterings: Vec::new(),
+            letterings_updated_at: None,
             created_at: read_timestamp(&record.created_at)?,
             updated_at: read_timestamp(&record.updated_at)?,
         })
