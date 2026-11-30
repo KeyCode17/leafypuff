@@ -61,4 +61,5 @@ pub enum Profile {
     AvatarY,
     AvatarWidth,
     UpdatedAtMs,
+    FavouriteCharacter,
 }

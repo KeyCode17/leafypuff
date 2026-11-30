@@ -11,6 +11,7 @@ pub struct Model {
     pub avatar_y: Option<f64>,
     pub avatar_width: Option<f64>,
     pub updated_at_ms: i64,
+    pub favourite_character: Option<String>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

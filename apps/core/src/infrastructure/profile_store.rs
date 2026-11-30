@@ -2,7 +2,7 @@ use sea_orm::ActiveValue;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use crate::domain::crop::Framing;
-use crate::domain::{CoreError, Profile};
+use crate::domain::{Character, CoreError, Profile};
 
 use super::entity::profile;
 
@@ -33,6 +33,11 @@ impl ProfileStore {
             avatar_y: ActiveValue::Set(wanted.avatar_framing.map(|held| held.y)),
             avatar_width: ActiveValue::Set(wanted.avatar_framing.map(|held| held.width)),
             updated_at_ms: ActiveValue::Set(wanted.updated_at_ms),
+            favourite_character: ActiveValue::Set(
+                wanted
+                    .favourite_character
+                    .map(|character| character.as_str().to_owned()),
+            ),
         };
         profile::Entity::insert(row)
             .on_conflict(
@@ -44,6 +49,7 @@ impl ProfileStore {
                         profile::Column::AvatarY,
                         profile::Column::AvatarWidth,
                         profile::Column::UpdatedAtMs,
+                        profile::Column::FavouriteCharacter,
                     ])
                     .to_owned(),
             )
@@ -58,6 +64,10 @@ fn held(row: profile::Model) -> Profile {
         display_name: row.display_name,
         avatar_photo_id: row.avatar_photo_id,
         avatar_framing: framing(row.avatar_x, row.avatar_y, row.avatar_width),
+        favourite_character: row
+            .favourite_character
+            .as_deref()
+            .and_then(|raw| Character::parse(raw).ok()),
         updated_at_ms: row.updated_at_ms,
     }
 }
