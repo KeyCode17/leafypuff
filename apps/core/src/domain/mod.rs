@@ -32,5 +32,5 @@ pub use stats::{
     WeatherCount, WeekdayCount, summarise,
 };
 pub use sticker::{PlacedSticker, STICKER_MAX_SIZE, STICKER_MIN_SIZE, Sticker};
-pub use sync::{OutboundEntry, SyncOutcome};
+pub use sync::{OutboundEntry, SealedEnvelope, SyncOutcome};
 pub use weather::{Location, Weather};

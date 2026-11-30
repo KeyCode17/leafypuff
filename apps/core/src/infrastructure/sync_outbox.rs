@@ -7,7 +7,7 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::domain::error::ERR_TIMESTAMP_UNREADABLE;
-use crate::domain::{CoreError, EntryId, OutboundEntry};
+use crate::domain::{CoreError, EntryId, OutboundEntry, SealedEnvelope};
 
 use super::entity::{entries, photos, stickers, sync_state, tags};
 
@@ -105,6 +105,11 @@ impl SyncOutbox {
                 title_nonce: row.title_nonce.unwrap_or_default(),
                 body_ciphertext: row.body,
                 body_nonce: row.body_nonce.unwrap_or_default(),
+                letterings: sealed_letterings(
+                    row.letterings,
+                    row.letterings_nonce,
+                    row.letterings_updated_at.as_deref(),
+                )?,
                 updated_at: stamp(&row.updated_at)?,
             });
         }
@@ -306,21 +311,29 @@ impl SyncOutbox {
         inbound: entries::ActiveModel,
         carried: &Carried,
     ) -> Result<(), CoreError> {
+        let mut replaced = vec![
+            entries::Column::Date,
+            entries::Column::Mood,
+            entries::Column::Title,
+            entries::Column::TitleNonce,
+            entries::Column::Body,
+            entries::Column::BodyNonce,
+            entries::Column::Weather,
+            entries::Column::Location,
+            entries::Column::UpdatedAt,
+            entries::Column::SyncedAt,
+        ];
+        if carried.letterings {
+            replaced.extend([
+                entries::Column::Letterings,
+                entries::Column::LetteringsNonce,
+                entries::Column::LetteringsUpdatedAt,
+            ]);
+        }
         entries::Entity::insert(inbound)
             .on_conflict(
                 OnConflict::column(entries::Column::Id)
-                    .update_columns([
-                        entries::Column::Date,
-                        entries::Column::Mood,
-                        entries::Column::Title,
-                        entries::Column::TitleNonce,
-                        entries::Column::Body,
-                        entries::Column::BodyNonce,
-                        entries::Column::Weather,
-                        entries::Column::Location,
-                        entries::Column::UpdatedAt,
-                        entries::Column::SyncedAt,
-                    ])
+                    .update_columns(replaced)
                     .to_owned(),
             )
             .exec(&self.connection)
@@ -408,6 +421,7 @@ pub struct Carried {
     pub tags: Vec<String>,
     pub stickers: Vec<InboundSticker>,
     pub photos: Vec<InboundPhoto>,
+    pub letterings: bool,
 }
 
 pub struct InboundSticker {
@@ -427,6 +441,21 @@ pub struct InboundPhoto {
     pub placement: Option<[f64; 4]>,
     pub placed_crop: Option<[f64; 4]>,
     pub ordinal: i32,
+}
+
+fn sealed_letterings(
+    ciphertext: Option<Vec<u8>>,
+    nonce: Option<Vec<u8>>,
+    updated_at: Option<&str>,
+) -> Result<Option<SealedEnvelope>, CoreError> {
+    let (Some(ciphertext), Some(nonce), Some(updated_at)) = (ciphertext, nonce, updated_at) else {
+        return Ok(None);
+    };
+    Ok(Some(SealedEnvelope {
+        ciphertext,
+        nonce,
+        updated_at_ms: millis(updated_at)?,
+    }))
 }
 
 pub(super) fn sticker_placements(placed: &[stickers::Model]) -> Result<String, CoreError> {

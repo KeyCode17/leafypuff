@@ -51,6 +51,7 @@ fn carried(labels: &[&str], stickers: Vec<InboundSticker>) -> Carried {
         tags: labels.iter().map(|tag| (*tag).to_owned()).collect(),
         stickers,
         photos: Vec::new(),
+        letterings: false,
     }
 }
 
@@ -205,4 +206,38 @@ async fn a_tombstone_pulled_from_the_server_forgets_the_entry_and_its_children()
     assert!(left.is_none());
     assert!(stored_tags(&connection).await.is_empty());
     assert!(stored_stickers(&connection).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_pull_without_letterings_keeps_local_headers() {
+    let (_dir, connection, outbox) = outbox().await;
+    let local = entries::ActiveModel {
+        letterings: ActiveValue::Set(Some(vec![5, 5, 5])),
+        letterings_nonce: ActiveValue::Set(Some(vec![6; 24])),
+        letterings_updated_at: ActiveValue::Set(Some(STAMP.to_owned())),
+        ..inbound_entry()
+    };
+    outbox
+        .accept(
+            local,
+            &Carried {
+                letterings: true,
+                ..carried(&[], Vec::new())
+            },
+        )
+        .await
+        .expect("the local entry lands");
+
+    outbox
+        .accept(inbound_entry(), &carried(&[], Vec::new()))
+        .await
+        .expect("the pulled entry is accepted");
+
+    let row = entries::Entity::find_by_id(ENTRY_ID.to_owned())
+        .one(&connection)
+        .await
+        .expect("the entry reads")
+        .expect("the entry is there");
+    assert_eq!(row.letterings, Some(vec![5, 5, 5]));
+    assert_eq!(row.letterings_updated_at.as_deref(), Some(STAMP));
 }
