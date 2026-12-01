@@ -5,18 +5,23 @@ use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
 use crate::domain::admin::{AccountSummary, ServiceOverview};
+use crate::domain::iam::Invite;
 use crate::http::auth::Authenticated;
 use crate::http::envelope::Envelope;
 use crate::http::error::ApiError;
 use crate::http::state::AppState;
+use crate::http::validated::Validated;
 
-use super::dto::{AccountSummaryResponse, OverviewResponse};
+use super::dto::{AccountSummaryResponse, AddInviteRequest, InviteResponse, OverviewResponse};
 
 const MESSAGE_OVERVIEW: &str = "Service overview";
 const MESSAGE_ACCOUNTS: &str = "Accounts";
 const MESSAGE_ACCOUNT: &str = "Account";
 const MESSAGE_SUSPENDED: &str = "Account suspended";
 const MESSAGE_RESTORED: &str = "Account restored";
+const MESSAGE_INVITES: &str = "Invites";
+const MESSAGE_INVITE: &str = "Invite";
+const MESSAGE_INVITE_REMOVED: &str = "Invite removed";
 
 pub async fn read_overview(State(state): State<AppState>, caller: Authenticated) -> Response {
     match state.admin.overview(caller.account_id).await {
@@ -65,6 +70,47 @@ pub async fn restore_account(
     match state.admin.restore(caller.account_id, account_id).await {
         Ok(()) => ok(MESSAGE_RESTORED, ()),
         Err(error) => ApiError::from(error).into_response(),
+    }
+}
+
+pub async fn list_invites(State(state): State<AppState>, caller: Authenticated) -> Response {
+    match state.admin.list_invites(caller.account_id).await {
+        Ok(rows) => ok(
+            MESSAGE_INVITES,
+            rows.into_iter().map(invite).collect::<Vec<_>>(),
+        ),
+        Err(error) => ApiError::from(error).into_response(),
+    }
+}
+
+pub async fn add_invite(
+    State(state): State<AppState>,
+    caller: Authenticated,
+    Validated(body): Validated<AddInviteRequest>,
+) -> Response {
+    match state.admin.add_invite(caller.account_id, &body.email).await {
+        Ok(stored) => ok(MESSAGE_INVITE, invite(stored)),
+        Err(error) => ApiError::from(error).into_response(),
+    }
+}
+
+pub async fn remove_invite(
+    State(state): State<AppState>,
+    caller: Authenticated,
+    Path(email): Path<String>,
+) -> Response {
+    match state.admin.remove_invite(caller.account_id, &email).await {
+        Ok(()) => ok(MESSAGE_INVITE_REMOVED, ()),
+        Err(error) => ApiError::from(error).into_response(),
+    }
+}
+
+fn invite(found: Invite) -> InviteResponse {
+    InviteResponse {
+        email: found.email,
+        invited_at_ms: found.invited_at.timestamp_millis(),
+        invited_by: found.invited_by,
+        used_at_ms: found.used_at.map(|at| at.timestamp_millis()),
     }
 }
 

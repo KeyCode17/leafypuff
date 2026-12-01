@@ -117,6 +117,7 @@ async fn server() -> Option<(String, DatabaseConnection, Uuid, String)> {
             directory: Arc::new(InMemoryDirectory::default()),
             metrics: Arc::new(InMemoryMetrics::default()),
             audit: Arc::new(audit.clone()),
+            invites: Arc::new(api_testing::repositories::InMemoryInvites::default()),
             rbac: rbac.clone(),
         },
         catalog: CatalogServices {

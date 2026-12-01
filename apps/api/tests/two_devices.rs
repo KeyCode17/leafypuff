@@ -120,6 +120,7 @@ async fn harness() -> Option<Harness> {
         directory: Arc::new(api_testing::admin_repositories::InMemoryDirectory::default()),
         metrics: Arc::new(api_testing::admin_repositories::InMemoryMetrics::default()),
         audit: Arc::new(api_testing::rbac_repositories::InMemoryAudit::default()),
+        invites: Arc::new(api_testing::repositories::InMemoryInvites::default()),
         rbac: rbac.clone(),
     };
     let catalog = leafypuff_api::application::catalog::CatalogServices {

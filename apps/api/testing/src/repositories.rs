@@ -257,7 +257,7 @@ impl InviteRepository for InMemoryInvites {
 
     async fn list(&self) -> Result<Vec<Invite>, IamError> {
         let mut held = self.rows.lock().expect("the invite lock holds").clone();
-        held.sort_by(|left, right| right.invited_at.cmp(&left.invited_at));
+        held.sort_by_key(|invite| std::cmp::Reverse(invite.invited_at));
         Ok(held)
     }
 
@@ -278,10 +278,11 @@ impl InviteRepository for InMemoryInvites {
 
     async fn mark_used(&self, email: &str, at: DateTime<Utc>) -> Result<(), IamError> {
         let mut rows = self.rows.lock().expect("the invite lock holds");
-        if let Some(held) = rows.iter_mut().find(|held| held.email == email) {
-            if held.used_at.is_none() {
-                held.used_at = Some(at);
-            }
+        if let Some(held) = rows
+            .iter_mut()
+            .find(|held| held.email == email && held.used_at.is_none())
+        {
+            held.used_at = Some(at);
         }
         Ok(())
     }

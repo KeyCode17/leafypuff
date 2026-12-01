@@ -118,6 +118,7 @@ impl Default for World {
             directory: Arc::new(directory.clone()),
             metrics: Arc::new(metrics.clone()),
             audit: Arc::new(audit.clone()),
+            invites: Arc::new(invites.clone()),
             rbac: rbac.clone(),
         };
 

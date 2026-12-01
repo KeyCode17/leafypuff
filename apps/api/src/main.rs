@@ -85,6 +85,7 @@ async fn main() {
         directory: Arc::new(PgAccountDirectory::new(connection.clone())),
         metrics: Arc::new(PgServiceMetrics::new(connection.clone())),
         audit: Arc::new(PgAuditLog::new(connection.clone())),
+        invites: Arc::new(PgInviteRepository::new(connection.clone())),
         rbac: rbac.clone(),
     };
 

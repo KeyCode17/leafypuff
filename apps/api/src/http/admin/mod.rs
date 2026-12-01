@@ -2,7 +2,7 @@ pub mod dto;
 pub mod handlers;
 
 use axum::Router;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 
 use crate::http::state::AppState;
 
@@ -19,4 +19,9 @@ pub fn router() -> Router<AppState> {
             "/accounts/{account_id}/restore",
             post(handlers::restore_account),
         )
+        .route(
+            "/invites",
+            get(handlers::list_invites).post(handlers::add_invite),
+        )
+        .route("/invites/{email}", delete(handlers::remove_invite))
 }
