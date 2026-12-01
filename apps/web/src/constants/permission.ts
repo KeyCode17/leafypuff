@@ -16,6 +16,8 @@ export const PERMISSION = {
 	ROLE_WRITE: "role:write",
 	DATA_REQUEST_READ: "data_request:read",
 	DATA_REQUEST_FULFIL: "data_request:fulfil",
+	INVITE_READ: "invite:read",
+	INVITE_WRITE: "invite:write",
 } as const
 
 export type TPermission = (typeof PERMISSION)[keyof typeof PERMISSION]
