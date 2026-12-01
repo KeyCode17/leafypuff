@@ -404,3 +404,66 @@ async fn a_wrapped_vault_key_is_never_handed_to_another_account() {
     assert_eq!(body["data"].as_array().map(Vec::len), Some(0));
     assert!(!body.to_string().contains("their-wrapped-content-key"));
 }
+
+#[tokio::test]
+async fn push_accepts_a_record_without_letterings_key() {
+    let world = World::default();
+    let account_id = Uuid::new_v4();
+    let device_id = Uuid::new_v4();
+
+    let (status, _) = send(
+        router(&world),
+        push_request(
+            account_id,
+            device_id,
+            "old-shape",
+            json!({ "records": [record(Uuid::new_v4(), device_id, 10)] }),
+        ),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn pull_omits_letterings_when_absent_and_includes_it_when_present() {
+    let world = World::default();
+    let account_id = Uuid::new_v4();
+    let device_id = Uuid::new_v4();
+    let plain = Uuid::new_v4();
+    let lettered = Uuid::new_v4();
+    let mut with_headers = record(lettered, device_id, 20);
+    with_headers["letterings"] = envelope(b"sealed-headers", 15, device_id);
+
+    let (status, _) = send(
+        router(&world),
+        push_request(
+            account_id,
+            device_id,
+            "lettered",
+            json!({ "records": [record(plain, device_id, 10), with_headers] }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, body) = send(router(&world), pull_request(account_id, Uuid::new_v4(), 0)).await;
+    assert_eq!(status, StatusCode::OK);
+    let records = body["data"]["records"]
+        .as_array()
+        .expect("records is an array");
+    let find = |id: Uuid| {
+        records
+            .iter()
+            .find(|row| row["id"] == json!(id))
+            .expect("the record comes back")
+            .clone()
+    };
+    assert!(find(plain).get("letterings").is_none());
+    let headers = find(lettered)["letterings"].clone();
+    assert_eq!(
+        headers["ciphertext"],
+        json!(BASE64.encode(b"sealed-headers"))
+    );
+    assert_eq!(headers["updated_at_ms"], json!(15));
+}

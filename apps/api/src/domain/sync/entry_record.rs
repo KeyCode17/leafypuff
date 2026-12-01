@@ -20,6 +20,7 @@ pub struct EntryRecord {
     pub deleted_at_ms: Option<i64>,
     pub title: FieldEnvelope,
     pub body: FieldEnvelope,
+    pub letterings: Option<FieldEnvelope>,
 }
 
 impl EntryRecord {
@@ -27,17 +28,19 @@ impl EntryRecord {
         self.deleted_at_ms.is_some()
     }
 
-    pub const fn field(&self, field: EncryptedField) -> &FieldEnvelope {
+    pub const fn field(&self, field: EncryptedField) -> Option<&FieldEnvelope> {
         match field {
-            EncryptedField::Title => &self.title,
-            EncryptedField::Body => &self.body,
+            EncryptedField::Title => Some(&self.title),
+            EncryptedField::Body => Some(&self.body),
+            EncryptedField::Letterings => self.letterings.as_ref(),
         }
     }
 
-    pub const fn field_mut(&mut self, field: EncryptedField) -> &mut FieldEnvelope {
+    pub const fn field_mut(&mut self, field: EncryptedField) -> Option<&mut FieldEnvelope> {
         match field {
-            EncryptedField::Title => &mut self.title,
-            EncryptedField::Body => &mut self.body,
+            EncryptedField::Title => Some(&mut self.title),
+            EncryptedField::Body => Some(&mut self.body),
+            EncryptedField::Letterings => self.letterings.as_mut(),
         }
     }
 }

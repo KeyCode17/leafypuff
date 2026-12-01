@@ -39,10 +39,31 @@ pub fn record(row: entries::Model) -> Result<EntryRecord, SyncError> {
             updated_at_ms: row.body_updated_at,
             device_id: row.body_device_id,
         },
+        letterings: letterings(
+            row.letterings_ciphertext,
+            row.letterings_nonce,
+            row.letterings_updated_at,
+            row.letterings_device_id,
+        ),
+    })
+}
+
+fn letterings(
+    ciphertext: Option<Vec<u8>>,
+    nonce: Option<Vec<u8>>,
+    updated_at_ms: Option<i64>,
+    device_id: Option<uuid::Uuid>,
+) -> Option<FieldEnvelope> {
+    Some(FieldEnvelope {
+        ciphertext: ciphertext?,
+        nonce: nonce?,
+        updated_at_ms: updated_at_ms?,
+        device_id: device_id?,
     })
 }
 
 pub fn row(record: EntryRecord) -> entries::ActiveModel {
+    let letterings = record.letterings.clone();
     entries::ActiveModel {
         id: ActiveValue::Set(record.id),
         account_id: ActiveValue::Set(record.account_id),
@@ -64,6 +85,14 @@ pub fn row(record: EntryRecord) -> entries::ActiveModel {
         body_nonce: ActiveValue::Set(record.body.nonce),
         body_updated_at: ActiveValue::Set(record.body.updated_at_ms),
         body_device_id: ActiveValue::Set(record.body.device_id),
+        letterings_ciphertext: ActiveValue::Set(
+            letterings.as_ref().map(|field| field.ciphertext.clone()),
+        ),
+        letterings_nonce: ActiveValue::Set(letterings.as_ref().map(|field| field.nonce.clone())),
+        letterings_updated_at: ActiveValue::Set(
+            letterings.as_ref().map(|field| field.updated_at_ms),
+        ),
+        letterings_device_id: ActiveValue::Set(letterings.map(|field| field.device_id)),
     }
 }
 

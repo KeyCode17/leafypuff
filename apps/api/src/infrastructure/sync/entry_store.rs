@@ -103,6 +103,10 @@ impl EntryStore for PgEntryStore {
                         entries::Column::BodyNonce,
                         entries::Column::BodyUpdatedAt,
                         entries::Column::BodyDeviceId,
+                        entries::Column::LetteringsCiphertext,
+                        entries::Column::LetteringsNonce,
+                        entries::Column::LetteringsUpdatedAt,
+                        entries::Column::LetteringsDeviceId,
                     ])
                     .to_owned(),
             )

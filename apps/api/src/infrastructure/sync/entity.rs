@@ -25,6 +25,10 @@ pub mod entries {
         pub body_nonce: Vec<u8>,
         pub body_updated_at: i64,
         pub body_device_id: Uuid,
+        pub letterings_ciphertext: Option<Vec<u8>>,
+        pub letterings_nonce: Option<Vec<u8>>,
+        pub letterings_updated_at: Option<i64>,
+        pub letterings_device_id: Option<Uuid>,
     }
 
     #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

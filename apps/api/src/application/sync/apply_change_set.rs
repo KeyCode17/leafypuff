@@ -3,7 +3,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::sync::{
-    ConflictSink, EncryptedField, EntryRecord, EntryStore, SyncError, resolve_field,
+    ConflictSink, EncryptedField, EntryRecord, EntryStore, FieldEnvelope, SyncError, resolve_field,
 };
 
 pub struct ApplyChangeSet {
@@ -35,10 +35,32 @@ impl ApplyChangeSet {
             incoming.body.clone(),
         );
 
-        let incoming_carries_a_winner = title.winner.device_id == incoming.title.device_id
-            && title.winner.updated_at_ms == incoming.title.updated_at_ms
-            || body.winner.device_id == incoming.body.device_id
-                && body.winner.updated_at_ms == incoming.body.updated_at_ms;
+        let held_letterings = held.as_ref().and_then(|row| row.letterings.clone());
+        let letterings = incoming
+            .letterings
+            .clone()
+            .filter(|pushed| !same_version(held_letterings.as_ref(), pushed))
+            .map(|pushed| {
+                resolve_field(
+                    incoming.id,
+                    EncryptedField::Letterings,
+                    held_letterings.clone(),
+                    pushed,
+                )
+            });
+
+        let incoming_carries_a_winner = carried_the_winner(&title.winner, &incoming.title)
+            || carried_the_winner(&body.winner, &incoming.body)
+            || letterings.as_ref().is_some_and(|resolved| {
+                incoming
+                    .letterings
+                    .as_ref()
+                    .is_some_and(|pushed| carried_the_winner(&resolved.winner, pushed))
+            });
+        let (merged_letterings, letterings_conflict) = match letterings {
+            Some(resolved) => (Some(resolved.winner), resolved.conflict),
+            None => (held_letterings, None),
+        };
 
         let revision = self.entries.next_revision().await?;
         let merged = EntryRecord {
@@ -46,15 +68,27 @@ impl ApplyChangeSet {
             deleted_at_ms: tombstone(held.as_ref(), &incoming),
             title: title.winner,
             body: body.winner,
+            letterings: merged_letterings,
             ..metadata(held, incoming, incoming_carries_a_winner)
         };
         self.entries.upsert(merged).await?;
 
-        for conflict in [title.conflict, body.conflict].into_iter().flatten() {
+        for conflict in [title.conflict, body.conflict, letterings_conflict]
+            .into_iter()
+            .flatten()
+        {
             self.conflicts.record(account_id, conflict).await?;
         }
         Ok(revision)
     }
+}
+
+fn same_version(held: Option<&FieldEnvelope>, pushed: &FieldEnvelope) -> bool {
+    held.is_some_and(|stored| stored.updated_at_ms == pushed.updated_at_ms)
+}
+
+fn carried_the_winner(winner: &FieldEnvelope, pushed: &FieldEnvelope) -> bool {
+    winner.device_id == pushed.device_id && winner.updated_at_ms == pushed.updated_at_ms
 }
 
 fn metadata(
