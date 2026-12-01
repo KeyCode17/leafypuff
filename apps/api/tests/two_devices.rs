@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use api_migration::{Migrator, MigratorTrait};
 use api_testing::media_repositories::InMemoryObjects;
+use api_testing::postgres::connect;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
@@ -25,9 +25,8 @@ use leafypuff_core::domain::crypto::{
     seal,
 };
 use leafypuff_core::domain::entry::EntryId;
-use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
-use tokio::sync::OnceCell;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -37,8 +36,6 @@ const PASSPHRASE: &str = "a decent sync passphrase";
 const TITLE: &[u8] = b"the roof leaked again";
 const BODY: &[u8] = b"but the rain smelled like the old house";
 
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
 struct Harness {
     router: Router,
     account_id: Uuid,
@@ -47,20 +44,7 @@ struct Harness {
 }
 
 async fn harness() -> Option<Harness> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: TEST_DATABASE_URL is unset. CI always sets it and fails when missing.");
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
+    let connection = connect().await?;
 
     let accounts = PgAccountRepository::new(connection.clone());
     let owner = accounts
@@ -120,7 +104,7 @@ async fn harness() -> Option<Harness> {
         directory: Arc::new(api_testing::admin_repositories::InMemoryDirectory::default()),
         metrics: Arc::new(api_testing::admin_repositories::InMemoryMetrics::default()),
         audit: Arc::new(api_testing::rbac_repositories::InMemoryAudit::default()),
-        invites: Arc::new(api_testing::repositories::InMemoryInvites::default()),
+        invites: Arc::new(api_testing::invite_repositories::InMemoryInvites::default()),
         rbac: rbac.clone(),
     };
     let catalog = leafypuff_api::application::catalog::CatalogServices {
@@ -141,7 +125,7 @@ async fn harness() -> Option<Harness> {
         audit: Arc::new(api_testing::rbac_repositories::InMemoryAudit::default()),
         rbac: rbac.clone(),
     };
-    let probe = DependencyProbe::new(url, "127.0.0.1:3900".to_owned());
+    let probe = DependencyProbe::new("postgres://unused".to_owned(), "127.0.0.1:3900".to_owned());
     Some(Harness {
         router: build_router(AppState {
             readiness: probe,

@@ -117,9 +117,12 @@ dependencies = [
 name = "api-testing"
 version = "0.47.0"
 dependencies = [
+ "api-migration",
  "async-trait",
  "chrono",
  "leafypuff-api",
+ "sea-orm",
+ "tokio",
  "uuid",
 ]
 

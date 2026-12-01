@@ -1,12 +1,18 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sea_orm::sea_query::OnConflict;
-use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
+use sea_orm::{
+    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
+    TryInsertResult,
+};
 
-use crate::domain::iam::{IamError, Invite, InviteRepository};
+use crate::domain::iam::{IamError, Invite, InviteOutcome, InviteRepository};
 
 use super::entity::registration_invites;
 use super::mapper;
+
+const INVITE_MISSING: &str = "Invite missing after insert";
+const INSERT_EMPTY: &str = "Invite insert carried no columns";
 
 pub struct PgInviteRepository {
     connection: DatabaseConnection,
@@ -46,9 +52,9 @@ impl InviteRepository for PgInviteRepository {
         Ok(rows.into_iter().map(invite).collect())
     }
 
-    async fn add(&self, candidate: Invite) -> Result<Invite, IamError> {
+    async fn add(&self, candidate: Invite) -> Result<InviteOutcome, IamError> {
         let email = candidate.email.clone();
-        registration_invites::Entity::insert(registration_invites::ActiveModel {
+        let attempt = registration_invites::Entity::insert(registration_invites::ActiveModel {
             email: ActiveValue::Set(candidate.email),
             invited_at: ActiveValue::Set(candidate.invited_at.fixed_offset()),
             invited_by: ActiveValue::Set(candidate.invited_by),
@@ -63,9 +69,15 @@ impl InviteRepository for PgInviteRepository {
         .exec(&self.connection)
         .await
         .map_err(mapper::storage)?;
-        self.find(&email)
+        let stored = self
+            .find(&email)
             .await?
-            .ok_or_else(|| IamError::Storage("the invite vanished after insert".to_owned()))
+            .ok_or_else(|| IamError::Storage(INVITE_MISSING.to_owned()))?;
+        match attempt {
+            TryInsertResult::Inserted(_) => Ok(InviteOutcome::Created(stored)),
+            TryInsertResult::Conflicted => Ok(InviteOutcome::Existing(stored)),
+            TryInsertResult::Empty => Err(IamError::Storage(INSERT_EMPTY.to_owned())),
+        }
     }
 
     async fn remove(&self, email: &str) -> Result<bool, IamError> {

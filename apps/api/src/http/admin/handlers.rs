@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use uuid::Uuid;
 
 use crate::domain::admin::{AccountSummary, ServiceOverview};
-use crate::domain::iam::Invite;
+use crate::domain::iam::{Invite, InviteAction};
 use crate::http::auth::Authenticated;
 use crate::http::envelope::Envelope;
 use crate::http::error::ApiError;
@@ -74,7 +74,7 @@ pub async fn restore_account(
 }
 
 pub async fn list_invites(State(state): State<AppState>, caller: Authenticated) -> Response {
-    match state.admin.list_invites(caller.account_id).await {
+    match state.admin.list_invites().execute(caller.account_id).await {
         Ok(rows) => ok(
             MESSAGE_INVITES,
             rows.into_iter().map(invite).collect::<Vec<_>>(),
@@ -88,7 +88,11 @@ pub async fn add_invite(
     caller: Authenticated,
     Validated(body): Validated<AddInviteRequest>,
 ) -> Response {
-    match state.admin.add_invite(caller.account_id, &body.email).await {
+    let action = InviteAction {
+        actor_id: caller.account_id,
+        email: body.email,
+    };
+    match state.admin.add_invite().execute(action).await {
         Ok(stored) => ok(MESSAGE_INVITE, invite(stored)),
         Err(error) => ApiError::from(error).into_response(),
     }
@@ -99,7 +103,11 @@ pub async fn remove_invite(
     caller: Authenticated,
     Path(email): Path<String>,
 ) -> Response {
-    match state.admin.remove_invite(caller.account_id, &email).await {
+    let action = InviteAction {
+        actor_id: caller.account_id,
+        email,
+    };
+    match state.admin.remove_invite().execute(action).await {
         Ok(()) => ok(MESSAGE_INVITE_REMOVED, ()),
         Err(error) => ApiError::from(error).into_response(),
     }

@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
-use api_migration::{Migrator, MigratorTrait};
 use api_testing::admin_repositories::{InMemoryDirectory, InMemoryMetrics};
 use api_testing::catalog_repositories::InMemoryCatalog;
 use api_testing::media_repositories::{InMemoryMedia, InMemoryObjects};
+use api_testing::postgres::connect;
 use api_testing::privacy_repositories::{InMemoryRequests, RecordingEraser};
 use api_testing::rbac_repositories::{InMemoryAudit, InMemoryRoles};
 use api_testing::release_repositories::{InMemoryCampaigns, InMemoryGates};
@@ -31,8 +31,7 @@ use leafypuff_core::infrastructure::{
     MediaSync, SqliteEntryRepository, SqliteVaultStore, SyncClient, SyncOutbox, VaultSealer,
     VaultSync, db,
 };
-use sea_orm::{Database, DatabaseConnection};
-use tokio::sync::OnceCell;
+use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 const SIGNING_SECRET: &str = "a-thirty-two-byte-signing-secret!";
@@ -40,23 +39,8 @@ const PASSPHRASE: &str = "a decent sync passphrase";
 const TITLE: &str = "the roof leaked again";
 const BODY: &str = "but the rain smelled like the old house";
 
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
 async fn server() -> Option<(String, DatabaseConnection, Uuid, String)> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: TEST_DATABASE_URL is unset. CI always sets it and fails when missing.");
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
+    let connection = connect().await?;
 
     let owner = PgAccountRepository::new(connection.clone())
         .insert(Account {
@@ -80,7 +64,10 @@ async fn server() -> Option<(String, DatabaseConnection, Uuid, String)> {
         audit: Arc::new(audit.clone()),
     };
     let state = AppState {
-        readiness: DependencyProbe::new(url, "127.0.0.1:3900".to_owned()),
+        readiness: DependencyProbe::new(
+            "postgres://unused".to_owned(),
+            "127.0.0.1:3900".to_owned(),
+        ),
         iam: IamServices {
             accounts: Arc::new(PgAccountRepository::new(connection.clone())),
             credentials: Arc::new(PgRefreshTokenRepository::new(connection.clone())),
@@ -117,7 +104,7 @@ async fn server() -> Option<(String, DatabaseConnection, Uuid, String)> {
             directory: Arc::new(InMemoryDirectory::default()),
             metrics: Arc::new(InMemoryMetrics::default()),
             audit: Arc::new(audit.clone()),
-            invites: Arc::new(api_testing::repositories::InMemoryInvites::default()),
+            invites: Arc::new(api_testing::invite_repositories::InMemoryInvites::default()),
             rbac: rbac.clone(),
         },
         catalog: CatalogServices {

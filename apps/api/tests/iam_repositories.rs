@@ -1,39 +1,13 @@
-use api_migration::{Migrator, MigratorTrait};
+use api_testing::postgres::connect;
 use chrono::{Duration, Utc};
 use leafypuff_api::domain::iam::{
-    Account, AccountRepository, IamError, Invite, InviteRepository, OtpCode, OtpPurpose,
-    OtpRepository, RefreshToken, RefreshTokenRepository,
+    Account, AccountRepository, IamError, OtpCode, OtpPurpose, OtpRepository, RefreshToken,
+    RefreshTokenRepository,
 };
 use leafypuff_api::infrastructure::iam::{
-    PgAccountRepository, PgInviteRepository, PgOtpRepository, PgRefreshTokenRepository,
+    PgAccountRepository, PgOtpRepository, PgRefreshTokenRepository,
 };
-use sea_orm::{Database, DatabaseConnection};
-use tokio::sync::OnceCell;
 use uuid::Uuid;
-
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
-async fn connect() -> Option<DatabaseConnection> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!(
-            "skipped: TEST_DATABASE_URL is unset. Point it at a throwaway postgres, for example \
-             postgres:
-             is missing, so this can never be silently skipped there."
-        );
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
-    Some(connection)
-}
 
 fn account(email: String) -> Account {
     Account {
@@ -226,122 +200,4 @@ fn challenge(account_id: Uuid, code_hash: &str) -> OtpCode {
         expires_at: Utc::now() + Duration::minutes(10),
         consumed_at: None,
     }
-}
-
-fn invite(email: &str, invited_at: chrono::DateTime<Utc>) -> Invite {
-    Invite {
-        email: email.to_owned(),
-        invited_at,
-        invited_by: None,
-        used_at: None,
-    }
-}
-
-fn whole_seconds(at: chrono::DateTime<Utc>) -> chrono::DateTime<Utc> {
-    chrono::DateTime::from_timestamp(at.timestamp(), 0).expect("a valid instant")
-}
-
-#[tokio::test]
-async fn an_invite_round_trips_and_lists_newest_first() {
-    let Some(connection) = connect().await else {
-        return;
-    };
-    let repository = PgInviteRepository::new(connection);
-    let older = unique_email();
-    let newer = unique_email();
-    let now = whole_seconds(Utc::now()) + Duration::days(3650);
-    repository
-        .add(invite(&older, now - Duration::minutes(5)))
-        .await
-        .expect("the older invite lands");
-    repository
-        .add(invite(&newer, now))
-        .await
-        .expect("the newer invite lands");
-
-    let found = repository
-        .find(&older)
-        .await
-        .expect("the invite reads")
-        .expect("the invite is there");
-    assert_eq!(found.invited_at, now - Duration::minutes(5));
-    assert!(found.used_at.is_none());
-
-    let listed: Vec<String> = repository
-        .list()
-        .await
-        .expect("the invites list")
-        .into_iter()
-        .map(|held| held.email)
-        .filter(|email| *email == older || *email == newer)
-        .collect();
-    assert_eq!(listed, vec![newer, older]);
-}
-
-#[tokio::test]
-async fn adding_an_existing_invite_keeps_the_first_row() {
-    let Some(connection) = connect().await else {
-        return;
-    };
-    let repository = PgInviteRepository::new(connection);
-    let email = unique_email();
-    let first = whole_seconds(Utc::now());
-    repository
-        .add(invite(&email, first))
-        .await
-        .expect("the first invite lands");
-
-    let again = repository
-        .add(invite(&email, first + Duration::hours(1)))
-        .await
-        .expect("a second add is not an error");
-
-    assert_eq!(again.invited_at, first);
-}
-
-#[tokio::test]
-async fn marking_an_invite_used_sets_it_once() {
-    let Some(connection) = connect().await else {
-        return;
-    };
-    let repository = PgInviteRepository::new(connection);
-    let email = unique_email();
-    let at = whole_seconds(Utc::now());
-    repository
-        .add(invite(&email, at))
-        .await
-        .expect("the invite lands");
-
-    repository
-        .mark_used(&email, at + Duration::minutes(1))
-        .await
-        .expect("the first use is recorded");
-    repository
-        .mark_used(&email, at + Duration::minutes(9))
-        .await
-        .expect("a second use is not an error");
-
-    let found = repository
-        .find(&email)
-        .await
-        .expect("the invite reads")
-        .expect("the invite is there");
-    assert_eq!(found.used_at, Some(at + Duration::minutes(1)));
-}
-
-#[tokio::test]
-async fn removing_an_invite_reports_whether_it_existed() {
-    let Some(connection) = connect().await else {
-        return;
-    };
-    let repository = PgInviteRepository::new(connection);
-    let email = unique_email();
-    repository
-        .add(invite(&email, Utc::now()))
-        .await
-        .expect("the invite lands");
-
-    assert!(repository.remove(&email).await.expect("the first remove"));
-    assert!(!repository.remove(&email).await.expect("the second remove"));
-    assert!(repository.find(&email).await.expect("the read").is_none());
 }

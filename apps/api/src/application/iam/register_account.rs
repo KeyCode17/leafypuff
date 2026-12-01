@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use tracing::instrument;
 use uuid::Uuid;
 
 use crate::domain::iam::{
@@ -46,6 +47,7 @@ impl RegisterAccount {
         }
     }
 
+    #[instrument(skip_all)]
     pub async fn execute(&self, input: RegisterInput) -> Result<(), IamError> {
         let address = email::normalise(&input.email);
         let invited = !self.open && self.invites.find(&address).await?.is_some();

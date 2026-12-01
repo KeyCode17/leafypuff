@@ -3,15 +3,17 @@ use std::sync::Arc;
 use chrono::Utc;
 use uuid::Uuid;
 
-use crate::domain::iam::{IamError, Invite, InviteRepository, email};
-
 use crate::domain::admin::{
     AccountDirectory, AccountSummary, AdminError, DIRECTORY_PAGE_SIZE, ServiceMetrics,
     ServiceOverview,
 };
-use crate::domain::rbac::{AuditAction, AuditEvent, AuditLog, Permission, RbacError};
+use crate::domain::iam::InviteRepository;
+use crate::domain::rbac::{AuditAction, AuditLog, Permission};
 
 use crate::application::rbac::RbacServices;
+
+use super::access::AdminAccess;
+use super::invites::{AddInvite, ListInvites, RemoveInvite};
 
 const ROLLING_DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 
@@ -25,6 +27,18 @@ pub struct AdminServices {
 }
 
 impl AdminServices {
+    pub fn list_invites(&self) -> ListInvites {
+        ListInvites::new(Arc::clone(&self.invites), self.access())
+    }
+
+    pub fn add_invite(&self) -> AddInvite {
+        AddInvite::new(Arc::clone(&self.invites), self.access())
+    }
+
+    pub fn remove_invite(&self) -> RemoveInvite {
+        RemoveInvite::new(Arc::clone(&self.invites), self.access())
+    }
+
     pub async fn overview(&self, actor_id: Uuid) -> Result<ServiceOverview, AdminError> {
         self.permitted(actor_id, Permission::EntryCountRead).await?;
         let since = Utc::now().timestamp_millis() - ROLLING_DAY_MS;
@@ -61,50 +75,15 @@ impl AdminServices {
             .await
     }
 
-    pub async fn list_invites(&self, actor_id: Uuid) -> Result<Vec<Invite>, AdminError> {
-        self.permitted(actor_id, Permission::InviteRead).await?;
-        self.invites.list().await.map_err(iam_to_admin)
-    }
-
-    pub async fn add_invite(&self, actor_id: Uuid, raw: &str) -> Result<Invite, AdminError> {
-        self.permitted(actor_id, Permission::InviteWrite).await?;
-        let address = email::normalise(raw);
-        if !usable_address(&address) {
-            return Err(AdminError::InvalidEmail);
+    fn access(&self) -> AdminAccess {
+        AdminAccess {
+            audit: Arc::clone(&self.audit),
+            rbac: self.rbac.clone(),
         }
-        if let Some(existing) = self.invites.find(&address).await.map_err(iam_to_admin)? {
-            return Ok(existing);
-        }
-        let stored = self
-            .invites
-            .add(Invite {
-                email: address.clone(),
-                invited_at: Utc::now(),
-                invited_by: Some(actor_id),
-                used_at: None,
-            })
-            .await
-            .map_err(iam_to_admin)?;
-        self.audit_detail(actor_id, AuditAction::InviteAdded, address)
-            .await?;
-        Ok(stored)
-    }
-
-    pub async fn remove_invite(&self, actor_id: Uuid, raw: &str) -> Result<(), AdminError> {
-        self.permitted(actor_id, Permission::InviteWrite).await?;
-        let address = email::normalise(raw);
-        if !self.invites.remove(&address).await.map_err(iam_to_admin)? {
-            return Err(AdminError::InviteNotFound);
-        }
-        self.audit_detail(actor_id, AuditAction::InviteRemoved, address)
-            .await
     }
 
     async fn permitted(&self, actor_id: Uuid, permission: Permission) -> Result<(), AdminError> {
-        self.rbac
-            .require(actor_id, permission)
-            .await
-            .map_err(rbac_to_admin)
+        self.access().permit(actor_id, permission).await
     }
 
     async fn record(
@@ -113,49 +92,8 @@ impl AdminServices {
         action: AuditAction,
         account_id: Uuid,
     ) -> Result<(), AdminError> {
-        self.audit_detail(actor_id, action, account_id.to_string())
+        self.access()
+            .record(actor_id, action, account_id.to_string())
             .await
-    }
-
-    async fn audit_detail(
-        &self,
-        actor_id: Uuid,
-        action: AuditAction,
-        detail: String,
-    ) -> Result<(), AdminError> {
-        self.audit
-            .record(AuditEvent {
-                id: Uuid::new_v4(),
-                actor_id,
-                action,
-                subject_id: None,
-                detail,
-                recorded_at_ms: Utc::now().timestamp_millis(),
-            })
-            .await
-            .map_err(rbac_to_admin)
-    }
-}
-
-fn usable_address(address: &str) -> bool {
-    if address.chars().any(char::is_whitespace) {
-        return false;
-    }
-    let mut parts = address.split('@');
-    matches!(
-        (parts.next(), parts.next(), parts.next()),
-        (Some(local), Some(domain), None) if !local.is_empty() && !domain.is_empty()
-    )
-}
-
-fn iam_to_admin(error: IamError) -> AdminError {
-    AdminError::Storage(error.to_string())
-}
-
-fn rbac_to_admin(error: RbacError) -> AdminError {
-    match error {
-        RbacError::Forbidden => AdminError::Forbidden,
-        RbacError::RoleNotFound => AdminError::AccountNotFound,
-        RbacError::Storage(reason) => AdminError::Storage(reason),
     }
 }

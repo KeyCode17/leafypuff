@@ -1,33 +1,12 @@
-use api_migration::{Migrator, MigratorTrait};
+use api_testing::postgres::connect;
 use leafypuff_api::domain::iam::{Account, AccountRepository};
 use leafypuff_api::domain::privacy::{Eraser, PrivacyError};
 use leafypuff_api::domain::rbac::{AuditAction, AuditEvent, AuditLog};
 use leafypuff_api::infrastructure::iam::PgAccountRepository;
 use leafypuff_api::infrastructure::privacy::PgEraser;
 use leafypuff_api::infrastructure::rbac::PgAuditLog;
-use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
-use tokio::sync::OnceCell;
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
-
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
-async fn connect() -> Option<DatabaseConnection> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: TEST_DATABASE_URL is unset. CI always sets it and fails when missing.");
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
-    Some(connection)
-}
 
 async fn subject(connection: &DatabaseConnection, account_id: Uuid, email: &str) -> Uuid {
     let subject_id = Uuid::new_v4();

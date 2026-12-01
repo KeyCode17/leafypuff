@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use super::account::{Account, OtpCode, OtpPurpose, Profile, RefreshToken};
 use super::error::IamError;
-use super::invite::Invite;
+use super::invite::{Invite, InviteOutcome};
 
 pub trait Clock: Send + Sync {
     fn now(&self) -> DateTime<Utc>;
@@ -96,7 +96,7 @@ pub trait OtpRepository: Send + Sync {
 pub trait InviteRepository: Send + Sync {
     async fn find(&self, email: &str) -> Result<Option<Invite>, IamError>;
     async fn list(&self) -> Result<Vec<Invite>, IamError>;
-    async fn add(&self, invite: Invite) -> Result<Invite, IamError>;
+    async fn add(&self, invite: Invite) -> Result<InviteOutcome, IamError>;
     async fn remove(&self, email: &str) -> Result<bool, IamError>;
     async fn mark_used(&self, email: &str, at: DateTime<Utc>) -> Result<(), IamError>;
 }
