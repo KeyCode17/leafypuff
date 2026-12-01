@@ -8,6 +8,7 @@ use crate::domain::iam::{
     Clock, EmailSender, IamError, OtpCode, OtpGenerator, OtpPurpose, OtpRepository,
 };
 
+#[derive(Clone)]
 pub struct IssueChallenge {
     otps: Arc<dyn OtpRepository>,
     generator: Arc<dyn OtpGenerator>,

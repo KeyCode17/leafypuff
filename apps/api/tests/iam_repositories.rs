@@ -1,4 +1,4 @@
-use api_migration::{Migrator, MigratorTrait};
+use api_testing::postgres::connect;
 use chrono::{Duration, Utc};
 use leafypuff_api::domain::iam::{
     Account, AccountRepository, IamError, OtpCode, OtpPurpose, OtpRepository, RefreshToken,
@@ -7,33 +7,7 @@ use leafypuff_api::domain::iam::{
 use leafypuff_api::infrastructure::iam::{
     PgAccountRepository, PgOtpRepository, PgRefreshTokenRepository,
 };
-use sea_orm::{Database, DatabaseConnection};
-use tokio::sync::OnceCell;
 use uuid::Uuid;
-
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
-async fn connect() -> Option<DatabaseConnection> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!(
-            "skipped: TEST_DATABASE_URL is unset. Point it at a throwaway postgres, for example \
-             postgres:
-             is missing, so this can never be silently skipped there."
-        );
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
-    Some(connection)
-}
 
 fn account(email: String) -> Account {
     Account {

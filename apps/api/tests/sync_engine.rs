@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use api_migration::{Migrator, MigratorTrait};
+use api_testing::postgres::connect;
 use leafypuff_api::application::sync::SyncServices;
 use leafypuff_api::domain::iam::{Account, AccountRepository};
 use leafypuff_api::domain::sync::{EntryRecord, EntryStore, FieldEnvelope, SyncCursor};
@@ -9,29 +9,8 @@ use leafypuff_api::infrastructure::sync::{
     PgCheckpointStore, PgConflictSink, PgEntryStore, PgIdempotencyStore, PgWrappedKeyStore,
 };
 use leafypuff_core::domain::{Character, Mood};
-use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
-use tokio::sync::OnceCell;
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
-
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
-async fn connect() -> Option<DatabaseConnection> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: TEST_DATABASE_URL is unset. CI always sets it and fails when missing.");
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
-    Some(connection)
-}
 
 async fn world() -> Option<(SyncServices, Uuid, DatabaseConnection)> {
     let connection = connect().await?;

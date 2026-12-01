@@ -14,8 +14,8 @@ use leafypuff_api::http::{AppState, build_router};
 use leafypuff_api::infrastructure::admin::{PgAccountDirectory, PgServiceMetrics};
 use leafypuff_api::infrastructure::catalog::PgCatalogStore;
 use leafypuff_api::infrastructure::iam::{
-    Argon2Hasher, Blake3Otp, JwtTokenIssuer, PgAccountRepository, PgOtpRepository,
-    PgRefreshTokenRepository, ResendEmailSender, SystemClock,
+    Argon2Hasher, Blake3Otp, JwtTokenIssuer, PgAccountRepository, PgInviteRepository,
+    PgOtpRepository, PgRefreshTokenRepository, ResendEmailSender, SystemClock,
 };
 use leafypuff_api::infrastructure::media::{PgMediaRepository, S3ObjectStore, build_s3_client};
 use leafypuff_api::infrastructure::privacy::{PgDataRequestStore, PgEraser};
@@ -55,6 +55,7 @@ async fn main() {
             .expect("the mail sender must build"),
         ),
         clock: Arc::new(SystemClock),
+        invites: Arc::new(PgInviteRepository::new(connection.clone())),
         registration_open: config.registration_open,
     };
 
@@ -84,6 +85,7 @@ async fn main() {
         directory: Arc::new(PgAccountDirectory::new(connection.clone())),
         metrics: Arc::new(PgServiceMetrics::new(connection.clone())),
         audit: Arc::new(PgAuditLog::new(connection.clone())),
+        invites: Arc::new(PgInviteRepository::new(connection.clone())),
         rbac: rbac.clone(),
     };
 

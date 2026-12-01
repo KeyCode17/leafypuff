@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::domain::iam::{
-    AccountRepository, Clock, EmailSender, OtpGenerator, OtpRepository, PasswordHasher,
-    RefreshTokenRepository, TokenIssuer, TokenVerifier,
+    AccountRepository, Clock, EmailSender, InviteRepository, OtpGenerator, OtpRepository,
+    PasswordHasher, RefreshTokenRepository, TokenIssuer, TokenVerifier,
 };
 
 use super::consume_challenge::ConsumeChallenge;
@@ -24,6 +24,7 @@ pub struct IamServices {
     pub generator: Arc<dyn OtpGenerator>,
     pub mail: Arc<dyn EmailSender>,
     pub clock: Arc<dyn Clock>,
+    pub invites: Arc<dyn InviteRepository>,
     pub registration_open: bool,
 }
 
@@ -42,6 +43,8 @@ impl IamServices {
             Arc::clone(&self.hasher),
             Arc::clone(&self.mail),
             self.issue_challenge(),
+            Arc::clone(&self.invites),
+            Arc::clone(&self.clock),
             self.registration_open,
         )
     }

@@ -76,9 +76,14 @@ impl EmailSender for RecordingMailer {
 #[derive(Clone, Default)]
 pub struct CountingHasher {
     verifications: Arc<Mutex<u32>>,
+    hashes: Arc<Mutex<u32>>,
 }
 
 impl CountingHasher {
+    pub fn hashes(&self) -> u32 {
+        *self.hashes.lock().expect("the hasher lock holds")
+    }
+
     pub fn verifications(&self) -> u32 {
         *self.verifications.lock().expect("the hasher lock holds")
     }
@@ -86,6 +91,7 @@ impl CountingHasher {
 
 impl PasswordHasher for CountingHasher {
     fn hash(&self, plain: &str) -> Result<String, IamError> {
+        *self.hashes.lock().expect("the hasher lock holds") += 1;
         Ok(format!("hashed:{plain}"))
     }
 

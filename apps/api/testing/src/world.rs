@@ -3,10 +3,7 @@ use std::sync::Arc;
 use chrono::{TimeZone, Utc};
 use leafypuff_api::application::admin::AdminServices;
 use leafypuff_api::application::catalog::CatalogServices;
-use leafypuff_api::application::iam::{
-    CompleteSignIn, ConfirmEmailChange, IamServices, RefreshSession, RegisterAccount,
-    ResetPassword, StartEmailChange, StartPasswordReset, StartSignIn, VerifyEmail,
-};
+use leafypuff_api::application::iam::IamServices;
 use leafypuff_api::application::media::MediaServices;
 use leafypuff_api::application::privacy::PrivacyServices;
 use leafypuff_api::application::rbac::RbacServices;
@@ -16,6 +13,7 @@ use leafypuff_api::application::sync::SyncServices;
 use crate::adapters::{CountingHasher, FixedClock, RecordingMailer, ScriptedOtp, SequentialIssuer};
 use crate::admin_repositories::{InMemoryDirectory, InMemoryMetrics};
 use crate::catalog_repositories::InMemoryCatalog;
+use crate::invite_repositories::InMemoryInvites;
 use crate::media_repositories::{InMemoryMedia, InMemoryObjects};
 use crate::privacy_repositories::{InMemoryRequests, RecordingEraser};
 use crate::rbac_repositories::{InMemoryAudit, InMemoryRoles};
@@ -28,6 +26,7 @@ use crate::sync_repositories::{
 
 pub struct World {
     pub accounts: InMemoryAccounts,
+    pub invites: InMemoryInvites,
     pub credentials: InMemoryCredentials,
     pub otps: InMemoryOtps,
     pub clock: FixedClock,
@@ -60,6 +59,7 @@ pub struct World {
 impl Default for World {
     fn default() -> Self {
         let accounts = InMemoryAccounts::default();
+        let invites = InMemoryInvites::default();
         let credentials = InMemoryCredentials::default();
         let otps = InMemoryOtps::default();
         let clock = FixedClock::new(
@@ -82,6 +82,7 @@ impl Default for World {
             generator: Arc::new(generator.clone()),
             mail: Arc::new(mailer.clone()),
             clock: Arc::new(clock.clone()),
+            invites: Arc::new(invites.clone()),
             registration_open: true,
         };
 
@@ -115,6 +116,7 @@ impl Default for World {
             directory: Arc::new(directory.clone()),
             metrics: Arc::new(metrics.clone()),
             audit: Arc::new(audit.clone()),
+            invites: Arc::new(invites.clone()),
             rbac: rbac.clone(),
         };
 
@@ -146,6 +148,7 @@ impl Default for World {
 
         Self {
             accounts,
+            invites,
             credentials,
             otps,
             clock,
@@ -174,43 +177,5 @@ impl Default for World {
             campaigns,
             release,
         }
-    }
-}
-
-impl World {
-    pub fn register(&self) -> RegisterAccount {
-        self.services.register()
-    }
-
-    pub fn verify_email(&self) -> VerifyEmail {
-        self.services.verify_email()
-    }
-
-    pub fn start_sign_in(&self) -> StartSignIn {
-        self.services.start_sign_in()
-    }
-
-    pub fn complete_sign_in(&self) -> CompleteSignIn {
-        self.services.complete_sign_in()
-    }
-
-    pub fn start_password_reset(&self) -> StartPasswordReset {
-        self.services.start_password_reset()
-    }
-
-    pub fn reset_password(&self) -> ResetPassword {
-        self.services.reset_password()
-    }
-
-    pub fn start_email_change(&self) -> StartEmailChange {
-        self.services.start_email_change()
-    }
-
-    pub fn confirm_email_change(&self) -> ConfirmEmailChange {
-        self.services.confirm_email_change()
-    }
-
-    pub fn refresh(&self) -> RefreshSession {
-        self.services.refresh()
     }
 }

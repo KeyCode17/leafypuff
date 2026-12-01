@@ -12,6 +12,8 @@ pub enum AuditAction {
     ReleaseGateChanged,
     DataRequestFulfilled,
     SyncConflictRecorded,
+    InviteAdded,
+    InviteRemoved,
 }
 
 impl AuditAction {
@@ -25,6 +27,8 @@ impl AuditAction {
             Self::ReleaseGateChanged => "release.gate_changed",
             Self::DataRequestFulfilled => "data_request.fulfilled",
             Self::SyncConflictRecorded => "sync.conflict_recorded",
+            Self::InviteAdded => "invite.added",
+            Self::InviteRemoved => "invite.removed",
         }
     }
 
@@ -38,6 +42,8 @@ impl AuditAction {
             Self::ReleaseGateChanged,
             Self::DataRequestFulfilled,
             Self::SyncConflictRecorded,
+            Self::InviteAdded,
+            Self::InviteRemoved,
         ]
         .into_iter()
         .find(|held| held.as_str() == raw)

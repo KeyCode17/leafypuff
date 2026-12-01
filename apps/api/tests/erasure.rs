@@ -1,33 +1,13 @@
-use api_migration::{Migrator, MigratorTrait};
-use leafypuff_api::domain::iam::{Account, AccountRepository};
+use api_testing::postgres::connect;
+use chrono::Utc;
+use leafypuff_api::domain::iam::{Account, AccountRepository, Invite, InviteRepository};
 use leafypuff_api::domain::privacy::{Eraser, PrivacyError};
 use leafypuff_api::domain::rbac::{AuditAction, AuditEvent, AuditLog};
-use leafypuff_api::infrastructure::iam::PgAccountRepository;
+use leafypuff_api::infrastructure::iam::{PgAccountRepository, PgInviteRepository};
 use leafypuff_api::infrastructure::privacy::PgEraser;
 use leafypuff_api::infrastructure::rbac::PgAuditLog;
-use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
-use tokio::sync::OnceCell;
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
-
-static MIGRATED: OnceCell<()> = OnceCell::const_new();
-
-async fn connect() -> Option<DatabaseConnection> {
-    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
-        eprintln!("skipped: TEST_DATABASE_URL is unset. CI always sets it and fails when missing.");
-        return None;
-    };
-    let connection = Database::connect(&url)
-        .await
-        .expect("the test database must accept a connection");
-    MIGRATED
-        .get_or_init(|| async {
-            Migrator::up(&connection, None)
-                .await
-                .expect("the migrations must apply");
-        })
-        .await;
-    Some(connection)
-}
 
 async fn subject(connection: &DatabaseConnection, account_id: Uuid, email: &str) -> Uuid {
     let subject_id = Uuid::new_v4();
@@ -148,4 +128,46 @@ async fn erasing_an_account_that_is_already_gone_is_not_an_error() {
     let outcome: Result<(), PrivacyError> = PgEraser::new(connection).erase(Uuid::new_v4()).await;
 
     assert!(outcome.is_ok());
+}
+
+#[tokio::test]
+async fn test_erase_invited_account_forgets_its_invite() {
+    let Some(connection) = connect().await else {
+        return;
+    };
+    let email = format!("{}@leafypuff.test", Uuid::new_v4().simple());
+    PgInviteRepository::new(connection.clone())
+        .add(Invite {
+            email: email.clone(),
+            invited_at: Utc::now(),
+            invited_by: None,
+            used_at: None,
+        })
+        .await
+        .expect("the invite lands");
+    let invitee = PgAccountRepository::new(connection.clone())
+        .insert(Account {
+            id: Uuid::new_v4(),
+            email: email.clone(),
+            password_hash: "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA".to_owned(),
+            display_name: None,
+            email_verified_at: None,
+            pending_email: None,
+        })
+        .await
+        .expect("the account lands");
+
+    PgEraser::new(connection.clone())
+        .erase(invitee.id)
+        .await
+        .expect("the erasure runs");
+
+    let left = PgInviteRepository::new(connection)
+        .find(&email)
+        .await
+        .expect("the invite reads");
+    assert!(
+        left.is_none(),
+        "an erased person's address must not outlive them"
+    );
 }

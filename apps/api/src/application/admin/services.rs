@@ -7,9 +7,13 @@ use crate::domain::admin::{
     AccountDirectory, AccountSummary, AdminError, DIRECTORY_PAGE_SIZE, ServiceMetrics,
     ServiceOverview,
 };
-use crate::domain::rbac::{AuditAction, AuditEvent, AuditLog, Permission, RbacError};
+use crate::domain::iam::InviteRepository;
+use crate::domain::rbac::{AuditAction, AuditLog, Permission};
 
 use crate::application::rbac::RbacServices;
+
+use super::access::AdminAccess;
+use super::invites::{AddInvite, ListInvites, RemoveInvite};
 
 const ROLLING_DAY_MS: i64 = 24 * 60 * 60 * 1_000;
 
@@ -18,10 +22,23 @@ pub struct AdminServices {
     pub directory: Arc<dyn AccountDirectory>,
     pub metrics: Arc<dyn ServiceMetrics>,
     pub audit: Arc<dyn AuditLog>,
+    pub invites: Arc<dyn InviteRepository>,
     pub rbac: RbacServices,
 }
 
 impl AdminServices {
+    pub fn list_invites(&self) -> ListInvites {
+        ListInvites::new(Arc::clone(&self.invites), self.access())
+    }
+
+    pub fn add_invite(&self) -> AddInvite {
+        AddInvite::new(Arc::clone(&self.invites), self.access())
+    }
+
+    pub fn remove_invite(&self) -> RemoveInvite {
+        RemoveInvite::new(Arc::clone(&self.invites), self.access())
+    }
+
     pub async fn overview(&self, actor_id: Uuid) -> Result<ServiceOverview, AdminError> {
         self.permitted(actor_id, Permission::EntryCountRead).await?;
         let since = Utc::now().timestamp_millis() - ROLLING_DAY_MS;
@@ -58,11 +75,15 @@ impl AdminServices {
             .await
     }
 
+    fn access(&self) -> AdminAccess {
+        AdminAccess {
+            audit: Arc::clone(&self.audit),
+            rbac: self.rbac.clone(),
+        }
+    }
+
     async fn permitted(&self, actor_id: Uuid, permission: Permission) -> Result<(), AdminError> {
-        self.rbac
-            .require(actor_id, permission)
-            .await
-            .map_err(rbac_to_admin)
+        self.access().permit(actor_id, permission).await
     }
 
     async fn record(
@@ -71,24 +92,8 @@ impl AdminServices {
         action: AuditAction,
         account_id: Uuid,
     ) -> Result<(), AdminError> {
-        self.audit
-            .record(AuditEvent {
-                id: Uuid::new_v4(),
-                actor_id,
-                action,
-                subject_id: None,
-                detail: account_id.to_string(),
-                recorded_at_ms: Utc::now().timestamp_millis(),
-            })
+        self.access()
+            .record(actor_id, action, account_id.to_string())
             .await
-            .map_err(rbac_to_admin)
-    }
-}
-
-fn rbac_to_admin(error: RbacError) -> AdminError {
-    match error {
-        RbacError::Forbidden => AdminError::Forbidden,
-        RbacError::RoleNotFound => AdminError::AccountNotFound,
-        RbacError::Storage(reason) => AdminError::Storage(reason),
     }
 }

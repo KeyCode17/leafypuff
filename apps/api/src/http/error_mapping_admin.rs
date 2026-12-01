@@ -8,10 +8,11 @@ use crate::domain::release::ReleaseError;
 
 use super::error::{
     ApiError, DETAIL_ACCOUNT_NOT_FOUND, DETAIL_ALREADY_FULFILLED, DETAIL_BUNDLE_NOT_FOUND,
-    DETAIL_GATE_NOT_FOUND, DETAIL_INTERNAL, DETAIL_NO_CATALOG, DETAIL_NOT_PERMITTED,
-    DETAIL_REQUEST_NOT_FOUND, DETAIL_ROLE_NOT_FOUND, ERR_ACCOUNT_NOT_FOUND, ERR_ALREADY_FULFILLED,
-    ERR_BUNDLE_NOT_FOUND, ERR_FORBIDDEN, ERR_GATE_NOT_FOUND, ERR_INTERNAL, ERR_MALFORMED_BUNDLE,
-    ERR_NO_CATALOG, ERR_REQUEST_NOT_FOUND, ERR_ROLE_NOT_FOUND,
+    DETAIL_GATE_NOT_FOUND, DETAIL_INTERNAL, DETAIL_INVALID_EMAIL, DETAIL_INVITE_NOT_FOUND,
+    DETAIL_NO_CATALOG, DETAIL_NOT_PERMITTED, DETAIL_REQUEST_NOT_FOUND, DETAIL_ROLE_NOT_FOUND,
+    ERR_ACCOUNT_NOT_FOUND, ERR_ALREADY_FULFILLED, ERR_BUNDLE_NOT_FOUND, ERR_FORBIDDEN,
+    ERR_GATE_NOT_FOUND, ERR_INTERNAL, ERR_INVALID_EMAIL, ERR_INVITE_NOT_FOUND,
+    ERR_MALFORMED_BUNDLE, ERR_NO_CATALOG, ERR_REQUEST_NOT_FOUND, ERR_ROLE_NOT_FOUND,
 };
 
 impl From<RbacError> for ApiError {
@@ -47,6 +48,16 @@ impl From<AdminError> for ApiError {
                 StatusCode::NOT_FOUND,
                 ERR_ACCOUNT_NOT_FOUND,
                 DETAIL_ACCOUNT_NOT_FOUND,
+            ),
+            AdminError::InvalidEmail => Self::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                ERR_INVALID_EMAIL,
+                DETAIL_INVALID_EMAIL,
+            ),
+            AdminError::InviteNotFound => Self::new(
+                StatusCode::NOT_FOUND,
+                ERR_INVITE_NOT_FOUND,
+                DETAIL_INVITE_NOT_FOUND,
             ),
             AdminError::Storage(reason) => {
                 tracing::error!(%reason, "an admin request failed");

@@ -1,5 +1,7 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+use crate::http::validated::ValidatedBody;
 
 #[derive(Serialize)]
 pub struct AccountSummaryResponse {
@@ -26,4 +28,24 @@ pub struct OverviewResponse {
     pub field_conflict_count: i64,
     pub media_object_count: i64,
     pub media_bytes: i64,
+}
+
+#[derive(Serialize)]
+pub struct InviteResponse {
+    pub email: String,
+    pub invited_at_ms: i64,
+    pub invited_by: Option<Uuid>,
+    pub used_at_ms: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddInviteRequest {
+    pub email: String,
+}
+
+impl ValidatedBody for AddInviteRequest {
+    fn validate(&self) -> Result<(), &'static str> {
+        Ok(())
+    }
 }
