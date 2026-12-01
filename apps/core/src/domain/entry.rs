@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::error::{CoreError, ERR_ENTRY_ID_INVALID};
+use super::lettering::LetteringItem;
 use super::mood::Mood;
 use super::photo::{COVER_ORDINAL, PhotoRef};
 use super::sticker::PlacedSticker;
@@ -49,6 +50,8 @@ pub struct Entry {
     pub location: Option<Location>,
     pub photos: Vec<PhotoRef>,
     pub stickers: Vec<PlacedSticker>,
+    pub letterings: Vec<LetteringItem>,
+    pub letterings_updated_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

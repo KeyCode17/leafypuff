@@ -27,6 +27,8 @@ fn entry(photos: Vec<PhotoRef>) -> Entry {
         location: None,
         photos,
         stickers: Vec::new(),
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: now,
         updated_at: now,
     }
@@ -112,4 +114,48 @@ async fn an_empty_diary_still_produces_a_readable_archive() {
 
     assert_eq!(names(&archive), vec!["entries.json".to_owned()]);
     assert_eq!(read_named(&archive, "entries.json"), b"[]");
+}
+
+#[tokio::test]
+async fn export_includes_headers() {
+    use leafypuff_core::domain::{LetteringItem, StyleRun, TextLettering};
+    let repository = InMemoryEntryRepository::new();
+    repository
+        .save(Entry {
+            letterings: vec![LetteringItem::Text(TextLettering {
+                key: "head".to_owned(),
+                text: "MONSTERday".to_owned(),
+                runs: vec![StyleRun {
+                    start: 0,
+                    end: 10,
+                    font: "bungee".to_owned(),
+                    effect: "deep".to_owned(),
+                    color: 1,
+                    upper: true,
+                    extra: serde_json::Map::new(),
+                }],
+                frame: "none".to_owned(),
+                frame_color: 1,
+                x: 0.1,
+                y: 0.6,
+                scale: 1.0,
+                rotation: 0.0,
+                extra: serde_json::Map::new(),
+            })],
+            ..entry(Vec::new())
+        })
+        .await
+        .expect("the entry saves");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let photos = FilePhotoStore::new(dir.path().join("photos"), PlaintextSealer);
+
+    let archive = ExportDiary::new(&repository, &photos)
+        .execute(WHOLE_DIARY)
+        .await
+        .expect("the archive is written");
+
+    let manifest: serde_json::Value =
+        serde_json::from_slice(&read_named(&archive, "entries.json")).expect("json");
+    assert_eq!(manifest[0]["letterings"][0]["text"], "MONSTERday");
+    assert_eq!(manifest[0]["letterings"][0]["kind"], "text");
 }

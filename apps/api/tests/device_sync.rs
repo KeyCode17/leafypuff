@@ -208,6 +208,8 @@ fn entry(id: EntryId, at: chrono::DateTime<chrono::Utc>) -> Entry {
         location: None,
         photos: Vec::new(),
         stickers: Vec::new(),
+        letterings: Vec::new(),
+        letterings_updated_at: None,
         created_at: at,
         updated_at: at,
     }
@@ -434,4 +436,119 @@ async fn a_photo_uploaded_by_one_device_downloads_byte_for_byte_on_another() {
         .expect("the server holds the photo");
 
     assert_eq!(fetched, sealed);
+}
+
+fn header(text: &str) -> leafypuff_core::domain::LetteringItem {
+    use leafypuff_core::domain::{LetteringItem, StyleRun, TextLettering};
+    LetteringItem::Text(TextLettering {
+        key: format!("key-{text}"),
+        text: text.to_owned(),
+        runs: vec![StyleRun {
+            start: 0,
+            end: u32::try_from(text.chars().count()).expect("short"),
+            font: "pacifico".to_owned(),
+            effect: "highlight".to_owned(),
+            color: 0xFFC2_459B,
+            upper: false,
+            extra: serde_json::Map::new(),
+        }],
+        frame: "washi".to_owned(),
+        frame_color: 0xFF8B_9A5F,
+        x: 0.2,
+        y: 0.6,
+        scale: 1.25,
+        rotation: 4.0,
+        extra: serde_json::Map::new(),
+    })
+}
+
+async fn exchange(base_url: &str, token: &str, device: &Device) {
+    let named = device
+        .outbox
+        .device_id()
+        .await
+        .expect("the device is named");
+    SyncClient::new(base_url.to_owned(), token.to_owned(), &named)
+        .expect("the client builds")
+        .exchange(&device.outbox)
+        .await
+        .expect("the exchange runs");
+}
+
+#[tokio::test]
+async fn headers_written_on_one_device_open_on_another() {
+    let Some((base_url, _connection, _account_id, token)) = server().await else {
+        return;
+    };
+    let (writer, vault) = device(None).await;
+    let (reader, _) = device(Some(vault)).await;
+    let at = chrono::Utc::now();
+    let headed_at = at - chrono::Duration::minutes(3);
+    let entry_id = EntryId::new();
+    let written = Entry {
+        letterings: vec![header("Friday"), header("hi🙂")],
+        letterings_updated_at: Some(headed_at),
+        ..entry(entry_id, at)
+    };
+    writer.entries.save(written.clone()).await.expect("saves");
+
+    exchange(&base_url, &token, &writer).await;
+    exchange(&base_url, &token, &reader).await;
+
+    let arrived = reader
+        .entries
+        .by_id(entry_id)
+        .await
+        .expect("the read runs")
+        .expect("the entry crossed");
+    assert_eq!(arrived.letterings, written.letterings);
+    assert_eq!(
+        arrived
+            .letterings_updated_at
+            .map(|at| at.timestamp_millis()),
+        Some(headed_at.timestamp_millis())
+    );
+    assert_eq!(arrived.title, TITLE);
+}
+
+#[tokio::test]
+async fn removing_every_header_crosses_as_an_empty_list() {
+    let Some((base_url, _connection, _account_id, token)) = server().await else {
+        return;
+    };
+    let (writer, vault) = device(None).await;
+    let (reader, _) = device(Some(vault)).await;
+    let at = chrono::Utc::now() - chrono::Duration::minutes(10);
+    let entry_id = EntryId::new();
+    let written = Entry {
+        letterings: vec![header("Friday")],
+        letterings_updated_at: Some(at),
+        ..entry(entry_id, at)
+    };
+    writer.entries.save(written.clone()).await.expect("saves");
+    exchange(&base_url, &token, &writer).await;
+    exchange(&base_url, &token, &reader).await;
+
+    let later = chrono::Utc::now();
+    writer
+        .entries
+        .save(Entry {
+            letterings: Vec::new(),
+            letterings_updated_at: Some(later),
+            updated_at: later,
+            ..written
+        })
+        .await
+        .expect("saves");
+    exchange(&base_url, &token, &writer).await;
+    exchange(&base_url, &token, &reader).await;
+
+    let arrived = reader
+        .entries
+        .by_id(entry_id)
+        .await
+        .expect("the read runs")
+        .expect("the entry crossed");
+    assert!(arrived.letterings.is_empty());
+    assert!(arrived.letterings_updated_at.is_some());
 }

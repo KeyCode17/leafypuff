@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+
 use crate::domain::error::{ERR_ENTRY_EMPTY, ERR_ENTRY_ID_INVALID};
 use crate::domain::{Clock, CoreError, Entry, EntryRepository};
 
@@ -24,15 +26,30 @@ impl<R: EntryRepository, C: Clock> SaveEntry<R, C> {
             Some(existing) => Entry {
                 created_at: existing.created_at,
                 updated_at: now,
+                letterings_updated_at: header_stamp(&draft, Some(&existing), now),
                 ..draft
             },
             None => Entry {
                 created_at: now,
                 updated_at: now,
+                letterings_updated_at: header_stamp(&draft, None, now),
                 ..draft
             },
         };
 
         self.repository.save(stamped).await
+    }
+}
+
+fn header_stamp(
+    draft: &Entry,
+    existing: Option<&Entry>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    match existing {
+        Some(held) if held.letterings == draft.letterings => held.letterings_updated_at,
+        Some(_) => Some(now),
+        None if draft.letterings.is_empty() => None,
+        None => Some(now),
     }
 }

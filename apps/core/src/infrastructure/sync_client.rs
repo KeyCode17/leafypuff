@@ -141,7 +141,7 @@ fn inbound_placed_crop(photo: &Value) -> Option<[f64; 4]> {
 }
 
 fn record(row: &OutboundEntry, device_id: &str) -> Result<Value, CoreError> {
-    Ok(json!({
+    let mut wire = json!({
         "id": row.id.0,
         "date": row.date,
         "mood": row.mood,
@@ -154,7 +154,16 @@ fn record(row: &OutboundEntry, device_id: &str) -> Result<Value, CoreError> {
         "deleted_at_ms": row.deleted_at_ms,
         "title": envelope(&row.title_ciphertext, &row.title_nonce, row.device_updated_at_ms, device_id),
         "body": envelope(&row.body_ciphertext, &row.body_nonce, row.device_updated_at_ms, device_id),
-    }))
+    });
+    if let Some(sealed) = &row.letterings {
+        wire["letterings"] = envelope(
+            &sealed.ciphertext,
+            &sealed.nonce,
+            sealed.updated_at_ms,
+            device_id,
+        );
+    }
+    Ok(wire)
 }
 
 fn envelope(ciphertext: &[u8], nonce: &[u8], at_ms: i64, device_id: &str) -> Value {
@@ -189,7 +198,9 @@ fn inbound(row: &Value) -> Result<Inbound, CoreError> {
         stickers: inbound_stickers(&row["sticker_placements"])?,
         tags: inbound_tags(&row["tags"])?,
         entry_id: entry_id.clone(),
+        letterings: row["letterings"].is_object(),
     };
+    let headers = inbound_letterings(&row["letterings"])?;
 
     Ok(Inbound::Live(
         Box::new(entries::ActiveModel {
@@ -207,9 +218,40 @@ fn inbound(row: &Value) -> Result<Inbound, CoreError> {
             updated_at: ActiveValue::Set(updated_at.clone()),
             synced_at: ActiveValue::Set(Some(updated_at)),
             deleted_at: ActiveValue::Set(None),
+            letterings: headers.as_ref().map_or(ActiveValue::NotSet, |held| {
+                ActiveValue::Set(Some(held.ciphertext.clone()))
+            }),
+            letterings_nonce: headers.as_ref().map_or(ActiveValue::NotSet, |held| {
+                ActiveValue::Set(Some(held.nonce.clone()))
+            }),
+            letterings_updated_at: headers.map_or(ActiveValue::NotSet, |held| {
+                ActiveValue::Set(Some(held.updated_at))
+            }),
         }),
         carried,
     ))
+}
+
+struct InboundHeaders {
+    ciphertext: Vec<u8>,
+    nonce: Vec<u8>,
+    updated_at: String,
+}
+
+fn inbound_letterings(value: &Value) -> Result<Option<InboundHeaders>, CoreError> {
+    let shape = || CoreError::Unreadable(ERR_SHAPE.to_owned());
+    if !value.is_object() {
+        return Ok(None);
+    }
+    let at_ms = value["updated_at_ms"].as_i64().ok_or_else(shape)?;
+    let at = DateTime::<Utc>::from_timestamp_millis(at_ms)
+        .ok_or_else(shape)?
+        .to_rfc3339();
+    Ok(Some(InboundHeaders {
+        ciphertext: bytes(&value["ciphertext"])?,
+        nonce: bytes(&value["nonce"])?,
+        updated_at: at,
+    }))
 }
 
 fn inbound_photos(value: &Value, entry_id: &str) -> Result<Vec<InboundPhoto>, CoreError> {
@@ -289,9 +331,120 @@ fn bytes(value: &Value) -> Result<Vec<u8>, CoreError> {
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
-    use super::{inbound_stickers, inbound_tags};
+    use super::{Inbound, inbound, inbound_stickers, inbound_tags, record};
+    use crate::domain::{EntryId, OutboundEntry, SealedEnvelope};
     use crate::infrastructure::entity::{photos, stickers};
     use crate::infrastructure::sync_outbox::{photo_refs, sticker_placements};
+
+    fn live(
+        row: &serde_json::Value,
+    ) -> (
+        crate::infrastructure::entity::entries::ActiveModel,
+        crate::infrastructure::sync_outbox::Carried,
+    ) {
+        let found = match inbound(row).expect("it reads") {
+            Inbound::Live(model, carried) => Some((*model, carried)),
+            Inbound::Gone(_) => None,
+        };
+        found.expect("a live row")
+    }
+
+    fn outbound(letterings: Option<SealedEnvelope>) -> OutboundEntry {
+        OutboundEntry {
+            id: EntryId::new(),
+            date: "2026-09-01".to_owned(),
+            mood: "calm".to_owned(),
+            tags: Vec::new(),
+            sticker_placements: "[]".to_owned(),
+            photo_refs: "[]".to_owned(),
+            weather: None,
+            location: None,
+            device_updated_at_ms: 5_000,
+            deleted_at_ms: None,
+            title_ciphertext: vec![1],
+            title_nonce: vec![2],
+            body_ciphertext: vec![3],
+            body_nonce: vec![4],
+            letterings,
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    #[test]
+    fn an_entry_with_headers_pushes_a_letterings_envelope() {
+        let sealed = SealedEnvelope {
+            ciphertext: vec![9, 9],
+            nonce: vec![8; 24],
+            updated_at_ms: 3_000,
+        };
+
+        let wire = record(&outbound(Some(sealed)), "device-a").expect("it writes");
+
+        assert_eq!(wire["letterings"]["updated_at_ms"], 3_000);
+        assert_eq!(wire["letterings"]["device_id"], "device-a");
+        assert_eq!(wire["title"]["updated_at_ms"], 5_000);
+    }
+
+    #[test]
+    fn an_entry_without_headers_pushes_no_letterings_key() {
+        let wire = record(&outbound(None), "device-a").expect("it writes");
+
+        assert!(wire.get("letterings").is_none());
+    }
+
+    #[test]
+    fn a_pull_carries_the_headers_own_timestamp() {
+        let row = serde_json::json!({
+            "id": "3f2a91c0-0000-4000-8000-0000000000cc",
+            "date": "2026-09-01",
+            "mood": "calm",
+            "tags": [],
+            "sticker_placements": "[]",
+            "photo_refs": "[]",
+            "weather": null,
+            "location": null,
+            "deleted_at_ms": null,
+            "title": {"ciphertext": "AQ==", "nonce": "Ag==", "updated_at_ms": 5_000, "device_id": "d"},
+            "body": {"ciphertext": "Aw==", "nonce": "BA==", "updated_at_ms": 5_000, "device_id": "d"},
+            "letterings": {"ciphertext": "CQk=", "nonce": "CA==", "updated_at_ms": 3_000, "device_id": "d"}
+        });
+
+        let (model, _) = live(&row);
+
+        let at = chrono::DateTime::<chrono::Utc>::from_timestamp_millis(3_000)
+            .expect("a real time")
+            .to_rfc3339();
+        assert_eq!(
+            model.letterings_updated_at,
+            sea_orm::ActiveValue::Set(Some(at))
+        );
+        assert_eq!(
+            model.letterings,
+            sea_orm::ActiveValue::Set(Some(vec![9, 9]))
+        );
+    }
+
+    #[test]
+    fn a_pull_without_letterings_leaves_the_columns_unset() {
+        let row = serde_json::json!({
+            "id": "3f2a91c0-0000-4000-8000-0000000000dd",
+            "date": "2026-09-01",
+            "mood": "calm",
+            "tags": [],
+            "sticker_placements": "[]",
+            "photo_refs": "[]",
+            "weather": null,
+            "location": null,
+            "deleted_at_ms": null,
+            "title": {"ciphertext": "AQ==", "nonce": "Ag==", "updated_at_ms": 5_000, "device_id": "d"},
+            "body": {"ciphertext": "Aw==", "nonce": "BA==", "updated_at_ms": 5_000, "device_id": "d"}
+        });
+
+        let (model, carried) = live(&row);
+
+        assert!(model.letterings.is_not_set());
+        assert!(!carried.letterings);
+    }
 
     fn sticker(key: &str, kind: &str) -> stickers::Model {
         stickers::Model {

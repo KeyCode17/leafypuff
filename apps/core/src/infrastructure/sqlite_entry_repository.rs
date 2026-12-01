@@ -57,6 +57,9 @@ impl<S: FieldSealer + Send + Sync> EntryRepository for SqliteEntryRepository<S> 
                         entries::Column::Weather,
                         entries::Column::Location,
                         entries::Column::UpdatedAt,
+                        entries::Column::Letterings,
+                        entries::Column::LetteringsNonce,
+                        entries::Column::LetteringsUpdatedAt,
                     ])
                     .to_owned(),
             )

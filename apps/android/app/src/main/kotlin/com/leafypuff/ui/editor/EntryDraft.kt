@@ -2,6 +2,8 @@ package com.leafypuff.ui.editor
 
 import androidx.compose.runtime.Immutable
 import com.leafypuff.domain.Mood
+import com.leafypuff.ui.editor.lettering.ForeignLettering
+import com.leafypuff.ui.editor.lettering.PlacedLettering
 import com.leafypuff.ui.editor.sticker.PlacedSticker
 import kotlinx.datetime.LocalDate
 
@@ -16,5 +18,7 @@ data class EntryDraft(
     val weather: String?,
     val location: String?,
     val stickers: List<PlacedSticker> = emptyList(),
+    val letterings: List<PlacedLettering> = emptyList(),
+    val foreignLetterings: List<ForeignLettering> = emptyList(),
     val fresh: Boolean = false,
 )

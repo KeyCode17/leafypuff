@@ -18,7 +18,15 @@ pub struct OutboundEntry {
     pub title_nonce: Vec<u8>,
     pub body_ciphertext: Vec<u8>,
     pub body_nonce: Vec<u8>,
+    pub letterings: Option<SealedEnvelope>,
     pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SealedEnvelope {
+    pub ciphertext: Vec<u8>,
+    pub nonce: Vec<u8>,
+    pub updated_at_ms: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,7 +1,8 @@
 #![cfg(feature = "ffi")]
 
 use leafypuff_core::ffi::{
-    FfiEntry, FfiPhoto, FfiPlacedSticker, LeafyPuffCore, LeafyPuffCoreError,
+    FfiEntry, FfiForeignLettering, FfiLettering, FfiPhoto, FfiPlacedSticker, FfiStyleRun,
+    LeafyPuffCore, LeafyPuffCoreError,
 };
 
 fn draft(id: &str) -> FfiEntry {
@@ -28,6 +29,8 @@ fn draft(id: &str) -> FfiEntry {
             size: 64.0,
             rotation: 90.0,
         }],
+        letterings: Vec::new(),
+        foreign_letterings: Vec::new(),
         created_at: "2026-08-31T08:00:00+00:00".to_owned(),
         updated_at: "2026-08-31T08:00:00+00:00".to_owned(),
     }
@@ -89,4 +92,125 @@ async fn missing_entry_maps_to_not_found() {
         id: "22222222-2222-4222-8222-222222222222".to_owned(),
     });
     assert!(matches!(error, LeafyPuffCoreError::NotFound { .. }));
+}
+
+fn ffi_header(end: u32) -> FfiLettering {
+    FfiLettering {
+        key: "head-1".to_owned(),
+        text: "Friday".to_owned(),
+        runs: vec![
+            FfiStyleRun {
+                start: 0,
+                end: 3,
+                font: "bungee".to_owned(),
+                effect: "deep".to_owned(),
+                color: 0xFF3A_434C,
+                upper: true,
+                extra_json: r#"{"sparkle":true}"#.to_owned(),
+            },
+            FfiStyleRun {
+                start: 3,
+                end,
+                font: "pacifico".to_owned(),
+                effect: "highlight".to_owned(),
+                color: 0xFFC2_459B,
+                upper: false,
+                extra_json: String::new(),
+            },
+        ],
+        frame: "sparkle".to_owned(),
+        frame_color: 0xFFC2_459B,
+        x: 0.25,
+        y: 0.5,
+        scale: 1.5,
+        rotation: 8.0,
+        extra_json: r#"{"glow":2}"#.to_owned(),
+    }
+}
+
+#[test]
+fn ffi_round_trip_keeps_foreign_items_and_extra_fields() {
+    let foreign = r#"{"kind":"ink","strokes":[1,2]}"#.to_owned();
+    let record = FfiEntry {
+        letterings: vec![ffi_header(6)],
+        foreign_letterings: vec![FfiForeignLettering {
+            position: 1,
+            json: foreign.clone(),
+        }],
+        ..draft("3f2a91c0-0000-4000-8000-0000000000e1")
+    };
+
+    let entry = leafypuff_core::domain::Entry::try_from(record).expect("a valid record");
+    let back = FfiEntry::from(entry);
+
+    assert_eq!(back.letterings.len(), 1);
+    let header = &back.letterings[0];
+    assert_eq!(header.runs.len(), 2);
+    assert_eq!(header.runs[1].effect, "highlight");
+    let run_extra: serde_json::Value =
+        serde_json::from_str(&header.runs[0].extra_json).expect("json");
+    assert_eq!(run_extra, serde_json::json!({"sparkle": true}));
+    let extra: serde_json::Value = serde_json::from_str(&header.extra_json).expect("json");
+    assert_eq!(extra, serde_json::json!({"glow": 2}));
+    assert!((header.scale - 1.5).abs() < f64::EPSILON);
+    assert_eq!(back.foreign_letterings.len(), 1);
+    let crossed: serde_json::Value =
+        serde_json::from_str(&back.foreign_letterings[0].json).expect("json");
+    assert_eq!(
+        crossed,
+        serde_json::json!({"kind": "ink", "strokes": [1, 2]})
+    );
+}
+
+#[test]
+fn a_header_whose_runs_fall_short_is_repaired_not_refused() {
+    let record = FfiEntry {
+        letterings: vec![ffi_header(5)],
+        ..draft("3f2a91c0-0000-4000-8000-0000000000e2")
+    };
+
+    let entry = leafypuff_core::domain::Entry::try_from(record).expect("the entry still saves");
+
+    let leafypuff_core::domain::LetteringItem::Text(header) = &entry.letterings[0] else {
+        unreachable!("a text header stays a text header");
+    };
+    assert!(header.validate().is_ok());
+    assert_eq!(header.runs.last().map(|run| run.end), Some(6));
+}
+
+#[test]
+fn a_scale_from_a_newer_client_is_kept() {
+    let mut wide = ffi_header(6);
+    wide.scale = 3.5;
+    let record = FfiEntry {
+        letterings: vec![wide],
+        ..draft("3f2a91c0-0000-4000-8000-0000000000e3")
+    };
+
+    let entry = leafypuff_core::domain::Entry::try_from(record).expect("the entry still saves");
+
+    let leafypuff_core::domain::LetteringItem::Text(header) = &entry.letterings[0] else {
+        unreachable!("a text header stays a text header");
+    };
+    assert!((header.scale - 3.5).abs() < f64::EPSILON);
+}
+
+#[test]
+fn foreign_items_keep_their_place() {
+    let ink = serde_json::json!({"kind": "ink", "strokes": [1]});
+    let text = leafypuff_core::domain::TextLettering::try_from(ffi_header(6)).expect("valid");
+    let stored = leafypuff_core::domain::Entry {
+        letterings: vec![
+            leafypuff_core::domain::LetteringItem::Foreign(ink.clone()),
+            leafypuff_core::domain::LetteringItem::Text(text),
+            leafypuff_core::domain::LetteringItem::Foreign(ink),
+        ],
+        ..leafypuff_core::domain::Entry::try_from(draft("3f2a91c0-0000-4000-8000-0000000000e4"))
+            .expect("valid")
+    };
+
+    let back =
+        leafypuff_core::domain::Entry::try_from(FfiEntry::from(stored.clone())).expect("valid");
+
+    assert_eq!(back.letterings, stored.letterings);
 }
