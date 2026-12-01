@@ -17,10 +17,12 @@ pub enum Permission {
     RoleWrite,
     DataRequestRead,
     DataRequestFulfil,
+    InviteRead,
+    InviteWrite,
 }
 
 impl Permission {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 19] = [
         Self::AccountList,
         Self::AccountRead,
         Self::AccountSuspend,
@@ -38,6 +40,8 @@ impl Permission {
         Self::RoleWrite,
         Self::DataRequestRead,
         Self::DataRequestFulfil,
+        Self::InviteRead,
+        Self::InviteWrite,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -59,6 +63,8 @@ impl Permission {
             Self::RoleWrite => "role:write",
             Self::DataRequestRead => "data_request:read",
             Self::DataRequestFulfil => "data_request:fulfil",
+            Self::InviteRead => "invite:read",
+            Self::InviteWrite => "invite:write",
         }
     }
 

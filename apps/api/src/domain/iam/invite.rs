@@ -1,0 +1,10 @@
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Invite {
+    pub email: String,
+    pub invited_at: DateTime<Utc>,
+    pub invited_by: Option<Uuid>,
+    pub used_at: Option<DateTime<Utc>>,
+}
