@@ -1,5 +1,7 @@
 package com.leafypuff.ui.settings
 
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,7 +32,6 @@ import com.leafypuff.domain.Mood
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 import kotlinx.datetime.LocalDate
 import com.leafypuff.ui.common.formatMonthYear
 
@@ -67,7 +68,11 @@ internal fun SettingsProfileCard(
                 contentAlignment = Alignment.Center,
             ) {
                 if (avatar == null) {
-                    BunnyFace(mood = Mood.Calm, modifier = Modifier.size(AvatarBunnySize))
+                    MoodFace(
+                        mood = Mood.Calm,
+                        character = LocalFavouriteCharacter.current,
+                        modifier = Modifier.size(AvatarBunnySize),
+                    )
                 } else {
                     Image(
                         bitmap = avatar,

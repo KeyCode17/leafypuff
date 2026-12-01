@@ -94,6 +94,7 @@ impl SyncOutbox {
                 id,
                 date: row.date,
                 mood: row.mood,
+                character: row.character,
                 tags: labels.into_iter().map(|tag| tag.tag).collect(),
                 sticker_placements: sticker_placements(&placed)?,
                 photo_refs: photo_refs(&carried)?,
@@ -323,6 +324,9 @@ impl SyncOutbox {
             entries::Column::UpdatedAt,
             entries::Column::SyncedAt,
         ];
+        if carried.character {
+            replaced.push(entries::Column::Character);
+        }
         if carried.letterings {
             replaced.extend([
                 entries::Column::Letterings,
@@ -422,6 +426,7 @@ pub struct Carried {
     pub stickers: Vec<InboundSticker>,
     pub photos: Vec<InboundPhoto>,
     pub letterings: bool,
+    pub character: bool,
 }
 
 pub struct InboundSticker {

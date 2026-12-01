@@ -1,5 +1,6 @@
 package com.leafypuff.ui.shell
 
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +58,7 @@ fun LeafyHome(
     preferences: AppPreferences,
     versionName: String,
     onPreferencesChange: (AppPreferences) -> Unit,
+    onFavouriteChange: (Character) -> Unit,
     onToggleLock: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onChangePin: () -> Unit,
@@ -186,6 +188,7 @@ fun LeafyHome(
                         }
                     },
                     onPreferencesChange = onPreferencesChange,
+                    onFavouriteChange = onFavouriteChange,
                     onDeleteAll = { confirmingDeleteAll = true },
                 )
             }

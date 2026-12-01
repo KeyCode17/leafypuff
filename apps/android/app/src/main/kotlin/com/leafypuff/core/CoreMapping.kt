@@ -23,6 +23,11 @@ internal fun EntryDraft.toRecord(): FfiEntry {
         },
         letterings = letterings.map { it.toRecord() },
         foreignLetterings = foreignLetterings.map { FfiForeignLettering(it.position, it.json) },
+        character = character,
+        foreignCharacter = foreignCharacter,
+        foreignStickers = foreignStickers.map {
+            FfiForeignSticker(it.key, it.kind, it.x, it.y, it.size, it.rotation)
+        },
         createdAt = stamp,
         updatedAt = stamp,
     )
@@ -43,6 +48,11 @@ internal fun FfiEntry.toDraft(): EntryDraft = EntryDraft(
     },
     letterings = letterings.map { it.toDraft() },
     foreignLetterings = foreignLetterings.map { ForeignLetteringDraft(it.position, it.json) },
+    character = character,
+    foreignCharacter = foreignCharacter,
+    foreignStickers = foreignStickers.map {
+        ForeignStickerDraft(it.key, it.kind, it.x, it.y, it.size, it.rotation)
+    },
 )
 
 internal fun LetteringDraft.toRecord(): FfiLettering = FfiLettering(
@@ -90,4 +100,5 @@ internal fun FfiProfile.toStored(): StoredProfile = StoredProfile(
     displayName = displayName,
     avatarPhotoId = avatarPhotoId,
     updatedAtMs = updatedAtMs,
+    favouriteCharacter = favouriteCharacter,
 )

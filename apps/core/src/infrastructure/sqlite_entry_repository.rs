@@ -60,6 +60,7 @@ impl<S: FieldSealer + Send + Sync> EntryRepository for SqliteEntryRepository<S> 
                         entries::Column::Letterings,
                         entries::Column::LetteringsNonce,
                         entries::Column::LetteringsUpdatedAt,
+                        entries::Column::Character,
                     ])
                     .to_owned(),
             )
@@ -86,6 +87,11 @@ impl<S: FieldSealer + Send + Sync> EntryRepository for SqliteEntryRepository<S> 
         }
         for sticker in &saved.stickers {
             stickers::Entity::insert(mapper::sticker_row(&id, sticker))
+                .exec(&transaction)
+                .await?;
+        }
+        for sticker in &saved.foreign_stickers {
+            stickers::Entity::insert(mapper::foreign_sticker_row(&id, sticker))
                 .exec(&transaction)
                 .await?;
         }

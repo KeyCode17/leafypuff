@@ -1,5 +1,7 @@
 package com.leafypuff.ui.settings
 
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -39,6 +41,7 @@ fun SettingsScreen(
     biometricAvailable: Boolean,
     onChangePin: () -> Unit,
     onStickerPackChange: (StickerPack) -> Unit,
+    onFavouriteChange: (Character) -> Unit,
     onTextSizeChange: (TextSize) -> Unit,
     lastSynced: String,
     onSync: () -> Unit,
@@ -89,8 +92,10 @@ fun SettingsScreen(
         SettingsChoiceCard(
             stickerPack = state.stickerPack,
             textSize = state.textSize,
+            favourite = LocalFavouriteCharacter.current,
             onStickerPackChange = onStickerPackChange,
             onTextSizeChange = onTextSizeChange,
+            onFavouriteChange = onFavouriteChange,
             modifier = Modifier.padding(bottom = CardSpacing),
         )
         SettingsActionCard(

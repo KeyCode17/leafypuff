@@ -1,5 +1,6 @@
 package com.leafypuff.ui.mood
 
+import com.leafypuff.domain.Character
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -18,7 +19,8 @@ private const val SlideDownMillis = 250
 fun MoodPickerOverlay(
     visible: Boolean,
     entryDate: LocalDate,
-    onPick: (Mood) -> Unit,
+    character: Character,
+    onPick: (Mood, Character) -> Unit,
     onClose: () -> Unit,
     onDateClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -37,6 +39,7 @@ fun MoodPickerOverlay(
     ) {
         MoodPicker(
             entryDate = entryDate,
+            character = character,
             onPick = onPick,
             onClose = onClose,
             onDateClick = onDateClick,

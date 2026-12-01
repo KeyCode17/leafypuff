@@ -17,6 +17,7 @@ fun CoreDraft.toEntry(): Entry = Entry(
     coverPhotoId = photos.minByOrNull { it.ordinal }?.id,
     weather = weather,
     location = location,
+    character = character.toDomain(),
 )
 
 fun CoreDraft.toUiDraft(): UiDraft = UiDraft(
@@ -31,6 +32,9 @@ fun CoreDraft.toUiDraft(): UiDraft = UiDraft(
     stickers = stickers.map { it.toPlaced() },
     letterings = letterings.map { it.toPlaced() },
     foreignLetterings = foreignLetterings.map { it.toUi() },
+    character = character.toDomain(),
+    foreignCharacter = foreignCharacter,
+    foreignStickers = foreignStickers,
 )
 
 fun CoreDraft.photoIds(): List<String> = photos.sortedBy { it.ordinal }.map { it.id }
@@ -48,6 +52,9 @@ fun UiDraft.toCoreDraft(photoIds: List<String>): CoreDraft = CoreDraft(
         PhotoDraft(id = photoId, path = "", ordinal = index)
     },
     stickers = stickers.map { it.toCoreSticker() },
+    character = character.toCore(),
+    foreignCharacter = foreignCharacter,
+    foreignStickers = foreignStickers,
 ).let { draft ->
     val (texts, foreign) = toCoreLetterings(letterings, foreignLetterings)
     draft.copy(letterings = texts, foreignLetterings = foreign)

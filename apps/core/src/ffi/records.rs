@@ -5,8 +5,8 @@ use serde_json::{Map, Value};
 
 use crate::domain::error::ERR_LETTERINGS_UNREADABLE;
 use crate::domain::{
-    CoreError, Entry, EntryId, LetteringItem, Location, Mood, PhotoRef, PlacedSticker, Sticker,
-    StyleRun, TextLettering, Weather,
+    Character, CoreError, Entry, EntryId, ForeignSticker, LetteringItem, Location, Mood, PhotoRef,
+    PlacedSticker, Sticker, StyleRun, TextLettering, Weather,
 };
 
 pub const ISO_DATE: &str = "%Y-%m-%d";
@@ -17,6 +17,42 @@ pub struct FfiPhoto {
     pub path: String,
     pub ordinal: i32,
     pub taken_at: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct FfiForeignSticker {
+    pub key: String,
+    pub kind: String,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub rotation: f32,
+}
+
+impl From<ForeignSticker> for FfiForeignSticker {
+    fn from(held: ForeignSticker) -> Self {
+        Self {
+            key: held.key,
+            kind: held.kind,
+            x: held.x,
+            y: held.y,
+            size: held.size,
+            rotation: held.rotation,
+        }
+    }
+}
+
+impl From<FfiForeignSticker> for ForeignSticker {
+    fn from(held: FfiForeignSticker) -> Self {
+        Self {
+            key: held.key,
+            kind: held.kind,
+            x: held.x,
+            y: held.y,
+            size: held.size,
+            rotation: held.rotation,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -65,6 +101,8 @@ pub struct FfiEntry {
     pub id: String,
     pub date: String,
     pub mood: Mood,
+    pub character: Character,
+    pub foreign_character: Option<String>,
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,
@@ -72,6 +110,7 @@ pub struct FfiEntry {
     pub location: Option<Location>,
     pub photos: Vec<FfiPhoto>,
     pub stickers: Vec<FfiPlacedSticker>,
+    pub foreign_stickers: Vec<FfiForeignSticker>,
     pub letterings: Vec<FfiLettering>,
     pub foreign_letterings: Vec<FfiForeignLettering>,
     pub created_at: String,
@@ -218,6 +257,8 @@ impl From<Entry> for FfiEntry {
             id: entry.id.to_text(),
             date: entry.date.format(ISO_DATE).to_string(),
             mood: entry.mood,
+            character: entry.character,
+            foreign_character: entry.foreign_character,
             title: entry.title,
             body: entry.body,
             tags: entry.tags,
@@ -235,6 +276,11 @@ impl From<Entry> for FfiEntry {
                     size: sticker.size,
                     rotation: sticker.rotation,
                 })
+                .collect(),
+            foreign_stickers: entry
+                .foreign_stickers
+                .into_iter()
+                .map(FfiForeignSticker::from)
                 .collect(),
             letterings,
             foreign_letterings,
@@ -268,6 +314,8 @@ impl TryFrom<FfiEntry> for Entry {
                 CoreError::Invalid(format!("{ERR_DATE_UNREADABLE}: {}", record.date))
             })?,
             mood: record.mood,
+            character: record.character,
+            foreign_character: record.foreign_character,
             title: record.title,
             body: record.body,
             tags: record.tags,
@@ -287,6 +335,11 @@ impl TryFrom<FfiEntry> for Entry {
                         sticker.rotation,
                     )
                 })
+                .collect(),
+            foreign_stickers: record
+                .foreign_stickers
+                .into_iter()
+                .map(ForeignSticker::from)
                 .collect(),
             letterings: join_letterings(record.letterings, record.foreign_letterings)?,
             letterings_updated_at: None,

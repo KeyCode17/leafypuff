@@ -151,6 +151,7 @@ fun EntryEditor(
             EntryMetaBlock(
                 date = draft.date,
                 mood = draft.mood,
+                character = draft.character,
                 weather = draft.weather,
                 location = draft.location,
                 onDateClick = onDateClick,
@@ -250,6 +251,7 @@ fun EntryEditor(
                 when (lastTool) {
                     EditorTool.Sticker -> StickerTrayDrawer(
                         pack = stickerPack,
+                        character = draft.character,
                         onPick = { picked ->
                             val dropped = dropSticker(
                                 sticker = picked,

@@ -1,3 +1,4 @@
+use super::character::Character;
 use super::crop::Framing;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -5,6 +6,7 @@ pub struct Profile {
     pub display_name: Option<String>,
     pub avatar_photo_id: Option<String>,
     pub avatar_framing: Option<Framing>,
+    pub favourite_character: Option<Character>,
     pub updated_at_ms: i64,
 }
 

@@ -1,5 +1,7 @@
 package com.leafypuff.ui.popups
 
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +20,6 @@ import com.leafypuff.theme.Destructive
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.OnDestructive
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 import com.leafypuff.ui.common.PromptPill
 
 private val FaceSize = 64.dp
@@ -49,7 +50,11 @@ fun ConfirmPopup(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ConfirmGap),
         ) {
-            BunnyFace(mood = face, modifier = Modifier.size(FaceSize))
+            MoodFace(
+                mood = face,
+                character = LocalFavouriteCharacter.current,
+                modifier = Modifier.size(FaceSize),
+            )
             Text(
                 text = title,
                 style = typography.cardTitle,

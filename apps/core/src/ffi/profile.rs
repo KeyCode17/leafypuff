@@ -1,5 +1,5 @@
 use crate::domain::crop::Framing;
-use crate::domain::{ContentSealer, PhotoKind, PhotoStore, Profile, ThumbnailMaker};
+use crate::domain::{Character, ContentSealer, PhotoKind, PhotoStore, Profile, ThumbnailMaker};
 use crate::infrastructure::profile_sync::{ProfileSync, RemoteProfile};
 
 use super::LeafyPuffCore;
@@ -12,6 +12,7 @@ const ERR_SEALED_SHAPE: &str = "The stored profile could not be read";
 pub struct FfiProfile {
     pub display_name: Option<String>,
     pub avatar_photo_id: Option<String>,
+    pub favourite_character: Option<Character>,
     pub updated_at_ms: i64,
 }
 
@@ -20,6 +21,7 @@ impl From<Profile> for FfiProfile {
         Self {
             display_name: held.display_name,
             avatar_photo_id: held.avatar_photo_id,
+            favourite_character: held.favourite_character,
             updated_at_ms: held.updated_at_ms,
         }
     }
@@ -44,7 +46,22 @@ impl LeafyPuffCore {
                 true => held.avatar_framing,
                 false => None,
             },
+            favourite_character: held.favourite_character,
             updated_at_ms: self.stamp(held.updated_at_ms),
+        };
+        self.profile.save(&wanted).await?;
+        Ok(FfiProfile::from(wanted))
+    }
+
+    pub async fn save_favourite_character(
+        &self,
+        character: Character,
+    ) -> Result<FfiProfile, LeafyPuffCoreError> {
+        let held = self.profile.read().await?;
+        let wanted = Profile {
+            favourite_character: Some(character),
+            updated_at_ms: self.stamp(held.updated_at_ms),
+            ..held
         };
         self.profile.save(&wanted).await?;
         Ok(FfiProfile::from(wanted))
@@ -97,6 +114,7 @@ impl LeafyPuffCore {
             display_name: held.display_name,
             avatar_photo_id: Some(photo_id.to_owned()),
             avatar_framing: Some(framing),
+            favourite_character: held.favourite_character,
             updated_at_ms: self.stamp(held.updated_at_ms),
         };
         self.profile.save(&wanted).await?;
@@ -109,6 +127,7 @@ impl LeafyPuffCore {
             "avatar_framing": held
                 .avatar_framing
                 .map(|framing| [framing.x, framing.y, framing.width]),
+            "favourite_character": held.favourite_character.map(Character::as_str),
         });
         let sealed = self
             .sealer
@@ -126,6 +145,7 @@ impl LeafyPuffCore {
                 display_name: None,
                 avatar_photo_id: remote.avatar_photo_id.clone(),
                 avatar_framing: None,
+                favourite_character: None,
                 updated_at_ms: remote.updated_at_ms,
             });
         };
@@ -136,6 +156,9 @@ impl LeafyPuffCore {
             display_name: document["display_name"].as_str().map(str::to_owned),
             avatar_photo_id: remote.avatar_photo_id.clone(),
             avatar_framing: framing_of(&document["avatar_framing"]),
+            favourite_character: document["favourite_character"]
+                .as_str()
+                .and_then(|raw| Character::parse(raw).ok()),
             updated_at_ms: remote.updated_at_ms,
         })
     }
@@ -178,4 +201,75 @@ fn framing_of(value: &serde_json::Value) -> Option<Framing> {
         y: held.get(1)?.as_f64()?,
         width: held.get(2)?.as_f64()?,
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+    use crate::domain::Character;
+
+    async fn core() -> (tempfile::TempDir, std::sync::Arc<LeafyPuffCore>) {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        let path = dir
+            .path()
+            .join("diary.sqlite")
+            .to_string_lossy()
+            .into_owned();
+        let core = LeafyPuffCore::new(path).await.expect("the core opens");
+        core.create_vault("a passphrase only this test uses".to_owned())
+            .await
+            .expect("the vault is created");
+        (dir, core)
+    }
+
+    fn remote_of(core: &LeafyPuffCore, document: &serde_json::Value) -> RemoteProfile {
+        RemoteProfile {
+            sealed_profile: Some(
+                core.sealer
+                    .seal(SEAL_LABEL, document.to_string().as_bytes())
+                    .expect("it seals"),
+            ),
+            avatar_photo_id: None,
+            updated_at_ms: 7,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_favourite_crosses_the_seal() {
+        let (_dir, core) = core().await;
+        let held = Profile {
+            display_name: Some("Wortel".to_owned()),
+            avatar_photo_id: None,
+            avatar_framing: None,
+            favourite_character: Some(Character::Turtle),
+            updated_at_ms: 9,
+        };
+
+        let opened = core
+            .opened(&core.sealed(&held).expect("it seals"))
+            .expect("it opens");
+
+        assert_eq!(opened.favourite_character, Some(Character::Turtle));
+        assert_eq!(opened.display_name.as_deref(), Some("Wortel"));
+    }
+
+    #[tokio::test]
+    async fn a_profile_without_favourite_opens_as_none() {
+        let (_dir, core) = core().await;
+        let older = remote_of(&core, &serde_json::json!({ "display_name": "Wortel" }));
+        let later = remote_of(
+            &core,
+            &serde_json::json!({ "display_name": "Wortel", "favourite_character": "dragon" }),
+        );
+
+        assert_eq!(
+            core.opened(&older).expect("it opens").favourite_character,
+            None
+        );
+        assert_eq!(
+            core.opened(&later).expect("it opens").favourite_character,
+            None
+        );
+    }
 }

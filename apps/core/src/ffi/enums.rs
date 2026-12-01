@@ -1,4 +1,11 @@
-use crate::domain::{Location, Mood, Sticker, Weather};
+use crate::domain::{Character, Location, Mood, Sticker, Weather};
+
+#[uniffi::remote(Enum)]
+pub enum Character {
+    Bunny,
+    Cat,
+    Turtle,
+}
 
 #[uniffi::remote(Enum)]
 pub enum Mood {
@@ -55,4 +62,28 @@ pub enum Sticker {
     MoodSick,
     MoodLonely,
     MoodLoved,
+    CatHappy,
+    CatCalm,
+    CatGrateful,
+    CatExcited,
+    CatOkay,
+    CatTired,
+    CatAnxious,
+    CatSad,
+    CatAngry,
+    CatSick,
+    CatLonely,
+    CatLoved,
+    TurtleHappy,
+    TurtleCalm,
+    TurtleGrateful,
+    TurtleExcited,
+    TurtleOkay,
+    TurtleTired,
+    TurtleAnxious,
+    TurtleSad,
+    TurtleAngry,
+    TurtleSick,
+    TurtleLonely,
+    TurtleLoved,
 }

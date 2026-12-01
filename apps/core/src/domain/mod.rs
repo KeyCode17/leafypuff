@@ -33,6 +33,6 @@ pub use stats::{
     GroupCount, MoodCount, PlaceCount, SPREAD_LIMIT, StatsRange, StatsSummary, TAG_LIMIT, TagCount,
     WeatherCount, WeekdayCount, summarise,
 };
-pub use sticker::{PlacedSticker, STICKER_MAX_SIZE, STICKER_MIN_SIZE, Sticker};
+pub use sticker::{ForeignSticker, PlacedSticker, STICKER_MAX_SIZE, STICKER_MIN_SIZE, Sticker};
 pub use sync::{OutboundEntry, SealedEnvelope, SyncOutcome};
 pub use weather::{Location, Weather};

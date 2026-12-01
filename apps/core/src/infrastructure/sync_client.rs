@@ -145,6 +145,7 @@ fn record(row: &OutboundEntry, device_id: &str) -> Result<Value, CoreError> {
         "id": row.id.0,
         "date": row.date,
         "mood": row.mood,
+        "character": row.character.as_deref().unwrap_or("bunny"),
         "tags": row.tags,
         "sticker_placements": row.sticker_placements,
         "photo_refs": row.photo_refs,
@@ -199,6 +200,7 @@ fn inbound(row: &Value) -> Result<Inbound, CoreError> {
         tags: inbound_tags(&row["tags"])?,
         entry_id: entry_id.clone(),
         letterings: row["letterings"].is_object(),
+        character: row.get("character").is_some(),
     };
     let headers = inbound_letterings(&row["letterings"])?;
 
@@ -207,6 +209,10 @@ fn inbound(row: &Value) -> Result<Inbound, CoreError> {
             id: ActiveValue::Set(entry_id),
             date: ActiveValue::Set(row["date"].as_str().ok_or_else(shape)?.to_owned()),
             mood: ActiveValue::Set(row["mood"].as_str().ok_or_else(shape)?.to_owned()),
+            character: match row.get("character") {
+                Some(value) => ActiveValue::Set(value.as_str().map(str::to_owned)),
+                None => ActiveValue::NotSet,
+            },
             title: ActiveValue::Set(bytes(&row["title"]["ciphertext"])?),
             title_nonce: ActiveValue::Set(Some(bytes(&row["title"]["nonce"])?)),
             body: ActiveValue::Set(bytes(&row["body"]["ciphertext"])?),
@@ -354,6 +360,7 @@ mod tests {
             id: EntryId::new(),
             date: "2026-09-01".to_owned(),
             mood: "calm".to_owned(),
+            character: None,
             tags: Vec::new(),
             sticker_placements: "[]".to_owned(),
             photo_refs: "[]".to_owned(),
@@ -383,6 +390,64 @@ mod tests {
         assert_eq!(wire["letterings"]["updated_at_ms"], 3_000);
         assert_eq!(wire["letterings"]["device_id"], "device-a");
         assert_eq!(wire["title"]["updated_at_ms"], 5_000);
+    }
+
+    #[test]
+    fn an_entry_pushes_its_character() {
+        let cat = OutboundEntry {
+            character: Some("cat".to_owned()),
+            ..outbound(None)
+        };
+
+        assert_eq!(
+            record(&cat, "device-a").expect("it writes")["character"],
+            "cat"
+        );
+        assert_eq!(
+            record(&outbound(None), "device-a").expect("it writes")["character"],
+            "bunny"
+        );
+    }
+
+    fn pulled(character: Option<serde_json::Value>) -> serde_json::Value {
+        let mut row = serde_json::json!({
+            "id": "3f2a91c0-0000-4000-8000-0000000000ee",
+            "date": "2026-09-01",
+            "mood": "calm",
+            "tags": [],
+            "sticker_placements": "[]",
+            "photo_refs": "[]",
+            "weather": null,
+            "location": null,
+            "deleted_at_ms": null,
+            "title": {"ciphertext": "AQ==", "nonce": "Ag==", "updated_at_ms": 5_000, "device_id": "d"},
+            "body": {"ciphertext": "Aw==", "nonce": "BA==", "updated_at_ms": 5_000, "device_id": "d"}
+        });
+        if let Some(value) = character {
+            row["character"] = value;
+        }
+        row
+    }
+
+    #[test]
+    fn a_pulled_row_without_character_is_a_bunny() {
+        let (missing, missing_carried) = live(&pulled(None));
+        let (null, null_carried) = live(&pulled(Some(serde_json::Value::Null)));
+
+        assert!(missing.character.is_not_set());
+        assert!(!missing_carried.character);
+        assert_eq!(null.character, sea_orm::ActiveValue::Set(None));
+        assert!(null_carried.character);
+    }
+
+    #[test]
+    fn a_pulled_turtle_is_stored_as_turtle() {
+        let (model, _) = live(&pulled(Some(serde_json::json!("turtle"))));
+
+        assert_eq!(
+            model.character,
+            sea_orm::ActiveValue::Set(Some("turtle".to_owned()))
+        );
     }
 
     #[test]

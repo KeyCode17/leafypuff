@@ -7,6 +7,7 @@ pub struct OutboundEntry {
     pub id: EntryId,
     pub date: String,
     pub mood: String,
+    pub character: Option<String>,
     pub tags: Vec<String>,
     pub sticker_placements: String,
     pub photo_refs: String,

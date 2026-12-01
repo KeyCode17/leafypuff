@@ -1,5 +1,6 @@
 package com.leafypuff.ui.mood
 
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,7 @@ import com.leafypuff.theme.LeafyElevation
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
+import com.leafypuff.ui.common.MoodFace
 
 private val CardFaceSize = 52.dp
 private val CardTopPadding = 14.dp
@@ -28,7 +29,7 @@ private val CardSidePadding = 6.dp
 private val FaceToLabelGap = 8.dp
 
 @Composable
-fun MoodCard(mood: Mood, onPick: (Mood) -> Unit, modifier: Modifier = Modifier) {
+fun MoodCard(mood: Mood, character: Character, onPick: (Mood) -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalLeafyColors.current
     val labelStyle = LocalLeafyTypography.current.chipLabel.copy(fontWeight = FontWeight.W600)
 
@@ -47,7 +48,7 @@ fun MoodCard(mood: Mood, onPick: (Mood) -> Unit, modifier: Modifier = Modifier) 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(FaceToLabelGap),
     ) {
-        BunnyFace(mood = mood, modifier = Modifier.size(CardFaceSize))
+        MoodFace(mood = mood, character = character, modifier = Modifier.size(CardFaceSize))
         Text(text = mood.label, style = labelStyle, color = colors.ink, maxLines = 1)
     }
 }

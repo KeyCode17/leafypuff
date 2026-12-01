@@ -14,4 +14,5 @@ data class Entry(
     val coverPhotoId: String? = null,
     val weather: Weather? = null,
     val location: Location? = null,
+    val character: Character = Character.Bunny,
 )

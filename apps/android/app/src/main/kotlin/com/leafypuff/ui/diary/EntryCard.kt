@@ -1,5 +1,6 @@
 package com.leafypuff.ui.diary
 
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +30,6 @@ import com.leafypuff.domain.Entry
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 import com.leafypuff.data.label
 import com.leafypuff.ui.common.formatEntryDate
 import com.leafypuff.ui.popups.glyph
@@ -138,7 +138,7 @@ private fun MoodChip(entry: Entry) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BunnyFace(mood = entry.mood, modifier = Modifier.size(22.dp))
+        MoodFace(mood = entry.mood, character = entry.character, modifier = Modifier.size(22.dp))
         Text(
             text = entry.mood.label,
             style = LocalLeafyTypography.current.chipLabel,

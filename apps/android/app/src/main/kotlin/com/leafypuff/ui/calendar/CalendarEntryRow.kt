@@ -1,5 +1,6 @@
 package com.leafypuff.ui.calendar
 
+import com.leafypuff.ui.common.MoodFace
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,7 +26,6 @@ import com.leafypuff.domain.Entry
 import com.leafypuff.theme.LeafyShapes
 import com.leafypuff.theme.LocalLeafyColors
 import com.leafypuff.theme.LocalLeafyTypography
-import com.leafypuff.ui.common.BunnyFace
 
 private val RowPadding = 12.dp
 private val RowGap = 12.dp
@@ -88,6 +88,6 @@ fun CalendarEntryRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        BunnyFace(mood = entry.mood, modifier = Modifier.size(FaceSize))
+        MoodFace(mood = entry.mood, character = entry.character, modifier = Modifier.size(FaceSize))
     }
 }

@@ -1,5 +1,6 @@
 package com.leafypuff.ui.shell
 
+import com.leafypuff.domain.Character
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,7 @@ fun DestinationHost(
     onSync: () -> Unit,
     onExport: () -> Unit,
     onPreferencesChange: (AppPreferences) -> Unit,
+    onFavouriteChange: (Character) -> Unit,
     onToggleLock: (Boolean) -> Unit,
     onToggleBiometric: (Boolean) -> Unit,
     onChangePin: () -> Unit,
@@ -84,6 +86,7 @@ fun DestinationHost(
             biometricAvailable = biometricReady(LocalContext.current),
             onChangePin = onChangePin,
             onStickerPackChange = { onPreferencesChange(preferences.copy(stickerPack = it)) },
+            onFavouriteChange = onFavouriteChange,
             onTextSizeChange = { onPreferencesChange(preferences.copy(textSize = it)) },
             lastSynced = lastSynced,
             onSync = onSync,

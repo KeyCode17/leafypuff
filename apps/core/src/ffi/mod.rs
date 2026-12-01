@@ -28,8 +28,8 @@ use crate::infrastructure::{
 pub use auth_records::{FfiChallenge, FfiSession};
 pub use error::LeafyPuffCoreError;
 pub use records::{
-    FfiEntry, FfiForeignLettering, FfiLettering, FfiPhoto, FfiPlacedSticker, FfiStyleRun,
-    FfiSyncOutcome,
+    FfiEntry, FfiForeignLettering, FfiForeignSticker, FfiLettering, FfiPhoto, FfiPlacedSticker,
+    FfiStyleRun, FfiSyncOutcome,
 };
 pub use stats_records::{
     FfiGroupCount, FfiMoodCount, FfiMoodGroup, FfiStats, FfiStatsRange, FfiTagCount,

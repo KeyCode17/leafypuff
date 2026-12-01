@@ -27,10 +27,34 @@ pub enum Sticker {
     MoodSick,
     MoodLonely,
     MoodLoved,
+    CatHappy,
+    CatCalm,
+    CatGrateful,
+    CatExcited,
+    CatOkay,
+    CatTired,
+    CatAnxious,
+    CatSad,
+    CatAngry,
+    CatSick,
+    CatLonely,
+    CatLoved,
+    TurtleHappy,
+    TurtleCalm,
+    TurtleGrateful,
+    TurtleExcited,
+    TurtleOkay,
+    TurtleTired,
+    TurtleAnxious,
+    TurtleSad,
+    TurtleAngry,
+    TurtleSick,
+    TurtleLonely,
+    TurtleLoved,
 }
 
 impl Sticker {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 44] = [
         Self::BunSit,
         Self::BunSleep,
         Self::Carrot,
@@ -51,6 +75,30 @@ impl Sticker {
         Self::MoodSick,
         Self::MoodLonely,
         Self::MoodLoved,
+        Self::CatHappy,
+        Self::CatCalm,
+        Self::CatGrateful,
+        Self::CatExcited,
+        Self::CatOkay,
+        Self::CatTired,
+        Self::CatAnxious,
+        Self::CatSad,
+        Self::CatAngry,
+        Self::CatSick,
+        Self::CatLonely,
+        Self::CatLoved,
+        Self::TurtleHappy,
+        Self::TurtleCalm,
+        Self::TurtleGrateful,
+        Self::TurtleExcited,
+        Self::TurtleOkay,
+        Self::TurtleTired,
+        Self::TurtleAnxious,
+        Self::TurtleSad,
+        Self::TurtleAngry,
+        Self::TurtleSick,
+        Self::TurtleLonely,
+        Self::TurtleLoved,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -75,6 +123,30 @@ impl Sticker {
             Self::MoodSick => "moodSick",
             Self::MoodLonely => "moodLonely",
             Self::MoodLoved => "moodLoved",
+            Self::CatHappy => "catHappy",
+            Self::CatCalm => "catCalm",
+            Self::CatGrateful => "catGrateful",
+            Self::CatExcited => "catExcited",
+            Self::CatOkay => "catOkay",
+            Self::CatTired => "catTired",
+            Self::CatAnxious => "catAnxious",
+            Self::CatSad => "catSad",
+            Self::CatAngry => "catAngry",
+            Self::CatSick => "catSick",
+            Self::CatLonely => "catLonely",
+            Self::CatLoved => "catLoved",
+            Self::TurtleHappy => "turtleHappy",
+            Self::TurtleCalm => "turtleCalm",
+            Self::TurtleGrateful => "turtleGrateful",
+            Self::TurtleExcited => "turtleExcited",
+            Self::TurtleOkay => "turtleOkay",
+            Self::TurtleTired => "turtleTired",
+            Self::TurtleAnxious => "turtleAnxious",
+            Self::TurtleSad => "turtleSad",
+            Self::TurtleAngry => "turtleAngry",
+            Self::TurtleSick => "turtleSick",
+            Self::TurtleLonely => "turtleLonely",
+            Self::TurtleLoved => "turtleLoved",
         }
     }
 
@@ -84,6 +156,16 @@ impl Sticker {
             .find(|sticker| sticker.as_str() == raw)
             .ok_or_else(|| CoreError::Invalid(format!("{ERR_STICKER_UNKNOWN}: {raw}")))
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ForeignSticker {
+    pub key: String,
+    pub kind: String,
+    pub x: f32,
+    pub y: f32,
+    pub size: f32,
+    pub rotation: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

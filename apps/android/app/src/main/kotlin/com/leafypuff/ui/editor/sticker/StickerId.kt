@@ -1,5 +1,7 @@
 package com.leafypuff.ui.editor.sticker
 
+import com.leafypuff.domain.Character
+import com.leafypuff.domain.Mood
 import com.leafypuff.ui.settings.StickerPack
 
 enum class StickerId(val id: String) {
@@ -23,29 +25,60 @@ enum class StickerId(val id: String) {
     MoodSick("moodSick"),
     MoodLonely("moodLonely"),
     MoodLoved("moodLoved"),
+    CatHappy("catHappy"),
+    CatCalm("catCalm"),
+    CatGrateful("catGrateful"),
+    CatExcited("catExcited"),
+    CatOkay("catOkay"),
+    CatTired("catTired"),
+    CatAnxious("catAnxious"),
+    CatSad("catSad"),
+    CatAngry("catAngry"),
+    CatSick("catSick"),
+    CatLonely("catLonely"),
+    CatLoved("catLoved"),
+    TurtleHappy("turtleHappy"),
+    TurtleCalm("turtleCalm"),
+    TurtleGrateful("turtleGrateful"),
+    TurtleExcited("turtleExcited"),
+    TurtleOkay("turtleOkay"),
+    TurtleTired("turtleTired"),
+    TurtleAnxious("turtleAnxious"),
+    TurtleSad("turtleSad"),
+    TurtleAngry("turtleAngry"),
+    TurtleSick("turtleSick"),
+    TurtleLonely("turtleLonely"),
+    TurtleLoved("turtleLoved"),
 }
 
-private val MoodPack = listOf(
-    StickerId.MoodHappy,
-    StickerId.MoodCalm,
-    StickerId.MoodGrateful,
-    StickerId.MoodExcited,
-    StickerId.MoodOkay,
-    StickerId.MoodTired,
-    StickerId.MoodAnxious,
-    StickerId.MoodSad,
-    StickerId.MoodAngry,
-    StickerId.MoodSick,
-    StickerId.MoodLonely,
-    StickerId.MoodLoved,
-)
+data class StickerFace(val character: Character, val mood: Mood)
 
-private val BunnyPack = listOf(
+private val StickerFaces: Map<StickerId, StickerFace> = buildMap {
+    val sets = listOf(
+        Character.Bunny to "mood",
+        Character.Cat to "cat",
+        Character.Turtle to "turtle",
+    )
+    sets.forEach { (character, prefix) ->
+        Mood.entries.forEach { mood ->
+            val sticker = StickerId.entries.first { it.id == prefix + mood.name }
+            put(sticker, StickerFace(character, mood))
+        }
+    }
+}
+
+val StickerId.face: StickerFace? get() = StickerFaces[this]
+
+fun moodStickers(character: Character): List<StickerId> =
+    StickerFaces.filterValues { it.character == character }.keys.toList()
+
+
+private val BunnyExtras = listOf(
     StickerId.BunSit,
     StickerId.BunSleep,
     StickerId.Carrot,
     StickerId.Heart,
-) + MoodPack
+)
 
 private val SimplePack = listOf(
     StickerId.Heart,
@@ -55,8 +88,10 @@ private val SimplePack = listOf(
     StickerId.Moon,
 )
 
-fun stickersFor(pack: StickerPack): List<StickerId> = when (pack) {
-    StickerPack.Bunny -> BunnyPack
+fun stickersFor(pack: StickerPack, character: Character): List<StickerId> = when (pack) {
+    StickerPack.Bunny -> BunnyExtras + moodStickers(character)
     StickerPack.Simple -> SimplePack
-    StickerPack.Mixed -> StickerId.entries.toList()
+    StickerPack.Mixed -> StickerId.entries.filter { it.face == null } + moodStickers(character)
 }
+
+fun StickerPack.hasMoodStickers(): Boolean = this != StickerPack.Simple

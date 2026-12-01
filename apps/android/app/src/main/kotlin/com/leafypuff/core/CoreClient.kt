@@ -20,6 +20,16 @@ data class StoredProfile(
     val displayName: String?,
     val avatarPhotoId: String?,
     val updatedAtMs: Long,
+    val favouriteCharacter: Character? = null,
+)
+
+data class ForeignStickerDraft(
+    val key: String,
+    val kind: String,
+    val x: Float,
+    val y: Float,
+    val size: Float,
+    val rotation: Float,
 )
 
 data class ImportedPhoto(val id: String, val path: String, val takenOn: LocalDate?)
@@ -71,6 +81,9 @@ data class EntryDraft(
     val stickers: List<StickerDraft>,
     val letterings: List<LetteringDraft> = emptyList(),
     val foreignLetterings: List<ForeignLetteringDraft> = emptyList(),
+    val character: Character = Character.BUNNY,
+    val foreignCharacter: String? = null,
+    val foreignStickers: List<ForeignStickerDraft> = emptyList(),
 )
 
 class CoreClient private constructor(private val core: LeafyPuffCore) {
@@ -222,6 +235,11 @@ class CoreClient private constructor(private val core: LeafyPuffCore) {
     suspend fun saveProfile(displayName: String?, avatarPhotoId: String?): StoredProfile =
         withContext(Dispatchers.IO) {
             core.saveProfile(displayName, avatarPhotoId).toStored()
+        }
+
+    suspend fun saveFavouriteCharacter(character: Character): StoredProfile =
+        withContext(Dispatchers.IO) {
+            core.saveFavouriteCharacter(character).toStored()
         }
 
     suspend fun syncProfile(baseUrl: String, accessToken: String): StoredProfile =

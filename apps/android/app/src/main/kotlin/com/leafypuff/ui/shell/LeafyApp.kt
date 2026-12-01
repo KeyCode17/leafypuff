@@ -1,5 +1,10 @@
 package com.leafypuff.ui.shell
 
+import com.leafypuff.data.toCore
+import com.leafypuff.data.toDomain
+import androidx.compose.runtime.CompositionLocalProvider
+import com.leafypuff.ui.common.LocalFavouriteCharacter
+import com.leafypuff.domain.Character
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -105,6 +110,7 @@ fun LeafyApp(databasePath: String, versionName: String, apiBaseUrl: String) {
     var placedPending by remember { mutableStateOf(false) }
     var refreshedPlacement by remember { mutableStateOf<PhotoCropped?>(null) }
     var vaultEpoch by remember { mutableIntStateOf(0) }
+    var favourite by remember { mutableStateOf(Character.Bunny) }
 
     LaunchedEffect(databasePath) {
         store = EntryStore.open(databasePath)
@@ -157,463 +163,476 @@ fun LeafyApp(databasePath: String, versionName: String, apiBaseUrl: String) {
         darkOverride = preferences.darkMode,
         typeScale = typeScaleFor(preferences.textSize),
     ) {
-        AuthGate(
-            apiBaseUrl = apiBaseUrl,
-            client = store?.client,
-            signedIn = signedIn,
-            onSignedIn = {
-                credentials = it
-                signedIn = true
-                if (it.name.isNotBlank()) {
-                    val named = preferences.copy(name = it.name)
-                    preferences = named
-                    settings.save(named)
-                }
-            },
-            onPasswordReset = { forgetSession() },
-        ) {
-            VaultGate(
-                access = vault,
-                signedIn = credentials,
+        CompositionLocalProvider(LocalFavouriteCharacter provides favourite) {
+            AuthGate(
                 apiBaseUrl = apiBaseUrl,
-                onSignedOut = { forgetSession() },
-                onOpened = {
-                    scope.launch {
-                        entries = listed()
-                        vaultEpoch += 1
-                        if (syncing?.run() == SyncOutcome.SignedOut) {
-                            forgetSession()
-                            return@launch
-                        }
-                        entries = listed()
-                        vaultEpoch += 1
+                client = store?.client,
+                signedIn = signedIn,
+                onSignedIn = {
+                    credentials = it
+                    signedIn = true
+                    if (it.name.isNotBlank()) {
+                        val named = preferences.copy(name = it.name)
+                        preferences = named
+                        settings.save(named)
                     }
                 },
+                onPasswordReset = { forgetSession() },
             ) {
-                LockGate(
-                    enabled = preferences.lockEnabled,
-                    biometricEnabled = preferences.biometricEnabled,
-                    unlocked = pinAccepted,
-                    onUnlocked = { pinAccepted = true },
+                VaultGate(
+                    access = vault,
+                    signedIn = credentials,
+                    apiBaseUrl = apiBaseUrl,
+                    onSignedOut = { forgetSession() },
+                    onOpened = {
+                        scope.launch {
+                            entries = listed()
+                            vaultEpoch += 1
+                            if (syncing?.run() == SyncOutcome.SignedOut) {
+                                forgetSession()
+                                return@launch
+                            }
+                            entries = listed()
+                            vaultEpoch += 1
+                        }
+                    },
                 ) {
-                    LeafyHome(
-                        library = library,
-                        today = today,
-                        entries = entries,
-                        preferences = preferences,
-                        versionName = versionName,
-                        onToggleLock = { wanted ->
-                            if (wanted) {
-                                pinSetup = PinSetupMode.Create
-                            } else {
-                                pin.clear()
-                                val without = preferences.copy(lockEnabled = false)
-                                preferences = without
-                                settings.save(without)
-                            }
-                        },
-                        onToggleBiometric = { wanted ->
-                            val marked = preferences.copy(biometricEnabled = wanted)
-                            preferences = marked
-                            settings.save(marked)
-                        },
-                        onChangePin = { pinSetup = PinSetupMode.Change },
-                        avatar = avatar,
-                        coversEpoch = coversEpoch,
-                        refreshedCover = refreshedCover,
-                        onFramePhoto = { id ->
-                            framing = PhotoFraming()
-                            framingImage = null
-                            framingPhoto = id
-                        },
-                        onCropPlaced = { id ->
-                            placedCrop = PhotoFraming()
-                            placedRatio = 1.0
-                            placedImage = null
-                            croppingPlaced = id
-                        },
-                        refreshedPlacement = refreshedPlacement,
-                        onEditProfile = {
-                            profile = ProfileState(
-                                name = preferences.name,
-                                email = session.email(),
-                            )
-                        },
-                        onSignOut = {
-                            pinAccepted = false
-                            forgetSession()
-                        },
-                        onPreferencesChange = {
-                            val renamed = it.name != preferences.name
-                            preferences = it
-                            settings.save(it)
-                            if (renamed) {
-                                rememberProfile(it.name, it.avatarPhotoId)
-                            }
-                            reminders.apply(it.reminderEnabled, it.reminderTime)
-                            if (it.reminderEnabled && needsNotificationConsent(context)) {
-                                askToNotify.launch(NotificationPermission)
-                            }
-                        },
-                        onOpenEntry = { entry ->
-                            val stored = store?.openForEdit(entry.id)
-                            stored?.let {
-                                OpenedEntry(
-                                    draft = it.draft,
-                                    photos = it.photoIds.mapNotNull { photoId ->
-                                        library.thumbnail(photoId)?.let { cover ->
-                                            EntryPhoto(
-                                                id = photoId,
-                                                cover = cover,
-                                                takenOn = null,
-                                                place = runCatching {
-                                                    store?.client?.photoPlacement(photoId)
-                                                }
-                                                    .getOrNull()
-                                                    ?.takeIf { held -> held.size == 4 }
-                                                    ?.let { held ->
-                                                        val cropped = runCatching {
-                                                            store?.client?.placedCrop(photoId)
-                                                        }
-                                                            .getOrNull()
-                                                            ?.takeIf { it.size == 4 }
-                                                        PhotoPlacement(
-                                                            x = held[0].toFloat(),
-                                                            y = held[1].toFloat(),
-                                                            size = held[2].toFloat(),
-                                                            rotation = held[3].toFloat(),
-                                                            crop = cropped?.let {
-                                                                PhotoFraming(it[0], it[1], it[2])
-                                                            },
-                                                            ratio = cropped?.get(3)?.toFloat() ?: 1f,
-                                                        )
-                                                    },
-                                            )
-                                        }
-                                    },
-                                )
-                            }
-                        },
-                        onStatistics = { picked -> store?.statistics(picked, today) },
-                        onExport = { store?.export(exportPath(context, today)) },
-                        onSync = {
-                            when (syncing?.run()) {
-                                SyncOutcome.Moved -> true
-                                SyncOutcome.SignedOut -> {
-                                    forgetSession()
-                                    false
+                    LockGate(
+                        enabled = preferences.lockEnabled,
+                        biometricEnabled = preferences.biometricEnabled,
+                        unlocked = pinAccepted,
+                        onUnlocked = { pinAccepted = true },
+                    ) {
+                        LeafyHome(
+                            library = library,
+                            today = today,
+                            entries = entries,
+                            preferences = preferences,
+                            versionName = versionName,
+                            onToggleLock = { wanted ->
+                                if (wanted) {
+                                    pinSetup = PinSetupMode.Create
+                                } else {
+                                    pin.clear()
+                                    val without = preferences.copy(lockEnabled = false)
+                                    preferences = without
+                                    settings.save(without)
                                 }
+                            },
+                            onToggleBiometric = { wanted ->
+                                val marked = preferences.copy(biometricEnabled = wanted)
+                                preferences = marked
+                                settings.save(marked)
+                            },
+                            onChangePin = { pinSetup = PinSetupMode.Change },
+                            avatar = avatar,
+                            coversEpoch = coversEpoch,
+                            refreshedCover = refreshedCover,
+                            onFramePhoto = { id ->
+                                framing = PhotoFraming()
+                                framingImage = null
+                                framingPhoto = id
+                            },
+                            onCropPlaced = { id ->
+                                placedCrop = PhotoFraming()
+                                placedRatio = 1.0
+                                placedImage = null
+                                croppingPlaced = id
+                            },
+                            refreshedPlacement = refreshedPlacement,
+                            onEditProfile = {
+                                profile = ProfileState(
+                                    name = preferences.name,
+                                    email = session.email(),
+                                )
+                            },
+                            onSignOut = {
+                                pinAccepted = false
+                                forgetSession()
+                            },
+                            onFavouriteChange = { chosen ->
+                                favourite = chosen
+                                scope.launch {
+                                    runCatching { store?.client?.saveFavouriteCharacter(chosen.toCore()) }
+                                }
+                            },
+                            onPreferencesChange = {
+                                val renamed = it.name != preferences.name
+                                preferences = it
+                                settings.save(it)
+                                if (renamed) {
+                                    rememberProfile(it.name, it.avatarPhotoId)
+                                }
+                                reminders.apply(it.reminderEnabled, it.reminderTime)
+                                if (it.reminderEnabled && needsNotificationConsent(context)) {
+                                    askToNotify.launch(NotificationPermission)
+                                }
+                            },
+                            onOpenEntry = { entry ->
+                                val stored = store?.openForEdit(entry.id)
+                                stored?.let {
+                                    OpenedEntry(
+                                        draft = it.draft,
+                                        photos = it.photoIds.mapNotNull { photoId ->
+                                            library.thumbnail(photoId)?.let { cover ->
+                                                EntryPhoto(
+                                                    id = photoId,
+                                                    cover = cover,
+                                                    takenOn = null,
+                                                    place = runCatching {
+                                                        store?.client?.photoPlacement(photoId)
+                                                    }
+                                                        .getOrNull()
+                                                        ?.takeIf { held -> held.size == 4 }
+                                                        ?.let { held ->
+                                                            val cropped = runCatching {
+                                                                store?.client?.placedCrop(photoId)
+                                                            }
+                                                                .getOrNull()
+                                                                ?.takeIf { it.size == 4 }
+                                                            PhotoPlacement(
+                                                                x = held[0].toFloat(),
+                                                                y = held[1].toFloat(),
+                                                                size = held[2].toFloat(),
+                                                                rotation = held[3].toFloat(),
+                                                                crop = cropped?.let {
+                                                                    PhotoFraming(it[0], it[1], it[2])
+                                                                },
+                                                                ratio = cropped?.get(3)?.toFloat() ?: 1f,
+                                                            )
+                                                        },
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                            onStatistics = { picked -> store?.statistics(picked, today) },
+                            onExport = { store?.export(exportPath(context, today)) },
+                            onSync = {
+                                val moved = when (syncing?.run()) {
+                                    SyncOutcome.Moved -> true
+                                    SyncOutcome.SignedOut -> {
+                                        forgetSession()
+                                        false
+                                    }
 
-                                else -> false
-                            }
-                        },
-                        onForgetPhotos = { dropped ->
-                            scope.launch {
-                                dropped.forEach { id ->
-                                    runCatching {
-                                        store?.forgetPhoto(apiBaseUrl, session.accessToken(), id)
+                                    else -> false
+                                }
+                                runCatching { store?.client?.profile() }.getOrNull()?.let { held ->
+                                    favourite = held.favouriteCharacter?.toDomain() ?: Character.Bunny
+                                }
+                                moved
+                            },
+                            onForgetPhotos = { dropped ->
+                                scope.launch {
+                                    dropped.forEach { id ->
+                                        runCatching {
+                                            store?.forgetPhoto(apiBaseUrl, session.accessToken(), id)
+                                        }
                                     }
                                 }
-                            }
-                        },
-                        onSave = { draft, kept, onDone, onProblem ->
-                            scope.launch {
-                                val photoIds = kept.map { it.id }
-                                runCatching { store?.save(draft, photoIds) }.fold(
-                                    onSuccess = {
-                                        kept.forEach { photo ->
-                                            val held = framings[photo.id]
-                                            if (held != null) {
+                            },
+                            onSave = { draft, kept, onDone, onProblem ->
+                                scope.launch {
+                                    val photoIds = kept.map { it.id }
+                                    runCatching { store?.save(draft, photoIds) }.fold(
+                                        onSuccess = {
+                                            kept.forEach { photo ->
+                                                val held = framings[photo.id]
+                                                if (held != null) {
+                                                    runCatching {
+                                                        store?.client?.framePhoto(
+                                                            photo.id,
+                                                            held.x,
+                                                            held.y,
+                                                            held.width,
+                                                        )
+                                                    }
+                                                }
+                                                val placed = photo.place ?: return@forEach
                                                 runCatching {
-                                                    store?.client?.framePhoto(
+                                                    store?.client?.placePhoto(
                                                         photo.id,
-                                                        held.x,
-                                                        held.y,
-                                                        held.width,
+                                                        placed.x.toDouble(),
+                                                        placed.y.toDouble(),
+                                                        placed.size.toDouble(),
+                                                        placed.rotation.toDouble(),
+                                                    )
+                                                }
+                                                val crop = placed.crop ?: return@forEach
+                                                runCatching {
+                                                    store?.client?.cropPlacedPhoto(
+                                                        photo.id,
+                                                        crop.x,
+                                                        crop.y,
+                                                        crop.width,
+                                                        placed.ratio.toDouble(),
                                                     )
                                                 }
                                             }
-                                            val placed = photo.place ?: return@forEach
-                                            runCatching {
-                                                store?.client?.placePhoto(
-                                                    photo.id,
-                                                    placed.x.toDouble(),
-                                                    placed.y.toDouble(),
-                                                    placed.size.toDouble(),
-                                                    placed.rotation.toDouble(),
-                                                )
-                                            }
-                                            val crop = placed.crop ?: return@forEach
-                                            runCatching {
-                                                store?.client?.cropPlacedPhoto(
-                                                    photo.id,
-                                                    crop.x,
-                                                    crop.y,
-                                                    crop.width,
-                                                    placed.ratio.toDouble(),
-                                                )
-                                            }
-                                        }
-                                        framings = framings - photoIds.toSet()
-                                        entries = listed()
-                                        onDone()
-                                    },
-                                    onFailure = { failure -> onProblem(unsaved(failure)) },
-                                )
-                            }
-                        },
-                        onDeleteAll = {
-                            scope.launch {
-                                runCatching { store?.deleteAll() }
-                                entries = listed()
-                            }
-                        },
-                        onDelete = { id, done ->
-                            scope.launch {
-                                runCatching { store?.delete(id) }
-                                entries = listed()
-                                done()
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        LaunchedEffect(vaultEpoch, store) {
-            if (vaultEpoch == 0) {
-                return@LaunchedEffect
-            }
-            val held = runCatching { store?.client?.profile() }.getOrNull()
-                ?: return@LaunchedEffect
-            if (held.updatedAtMs == 0L) {
-                if (preferences.name.isNotBlank() || preferences.avatarPhotoId != null) {
-                    rememberProfile(preferences.name, preferences.avatarPhotoId)
-                }
-                return@LaunchedEffect
-            }
-            val adopted = preferences.copy(
-                name = held.displayName.orEmpty(),
-                avatarPhotoId = held.avatarPhotoId,
-            )
-            if (adopted != preferences) {
-                preferences = adopted
-                settings.save(adopted)
-            }
-        }
-
-        LaunchedEffect(preferences.avatarPhotoId, store, vaultEpoch) {
-            avatar = preferences.avatarPhotoId?.let { library.thumbnail(it) }
-        }
-
-        val sealedOff = Modifier.clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = { },
-        )
-
-        val framed = framingPhoto
-        if (framed != null) {
-            BackHandler { framingPhoto = null }
-            LaunchedEffect(framed) {
-                val held = framings[framed]
-                    ?: runCatching { store?.client?.photoFraming(framed) }
-                        .getOrNull()
-                        ?.takeIf { it.size == 3 }
-                        ?.let { PhotoFraming(it[0], it[1], it[2]) }
-                if (held != null) {
-                    framing = held
-                }
-                framingImage = library.original(framed)
-            }
-            CropScreen(
-                photo = framingImage,
-                framing = framing,
-                pending = framingPending,
-                onFramingChange = { framing = it },
-                onSubmit = {
-                    if (!framingPending) {
-                        framingPending = true
-                        scope.launch {
-                            runCatching {
-                                store?.client?.framePhoto(
-                                    framed,
-                                    framing.x,
-                                    framing.y,
-                                    framing.width,
-                                )
-                            }
-                            framings = framings + (framed to framing)
-                            library.thumbnail(framed)?.let { fresh ->
-                                refreshedCover = PhotoCover(framed, fresh)
-                            }
-                            framingPending = false
-                            framingPhoto = null
-                            coversEpoch += 1
-                        }
+                                            framings = framings - photoIds.toSet()
+                                            entries = listed()
+                                            onDone()
+                                        },
+                                        onFailure = { failure -> onProblem(unsaved(failure)) },
+                                    )
+                                }
+                            },
+                            onDeleteAll = {
+                                scope.launch {
+                                    runCatching { store?.deleteAll() }
+                                    entries = listed()
+                                }
+                            },
+                            onDelete = { id, done ->
+                                scope.launch {
+                                    runCatching { store?.delete(id) }
+                                    entries = listed()
+                                    done()
+                                }
+                            },
+                        )
                     }
-                },
-                onBack = { framingPhoto = null },
-                modifier = sealedOff,
-            )
-        }
-
-        val cropping = croppingPlaced
-        if (cropping != null) {
-            BackHandler { croppingPlaced = null }
-            LaunchedEffect(cropping) {
-                runCatching { store?.client?.placedCrop(cropping) }
-                    .getOrNull()
-                    ?.takeIf { it.size == 4 }
-                    ?.let {
-                        placedCrop = PhotoFraming(it[0], it[1], it[2])
-                        placedRatio = it[3]
-                    }
-                placedImage = library.original(cropping)
-            }
-            CropScreen(
-                photo = placedImage,
-                framing = placedCrop,
-                pending = placedPending,
-                title = "Crop the photo",
-                blurb = "Drag to move it, pinch to change how much it holds. Pick any shape " +
-                    "below, or slide to your own.",
-                ratio = placedRatio,
-                adjustableRatio = true,
-                onRatioChange = { placedRatio = it },
-                onFramingChange = { placedCrop = it },
-                onSubmit = {
-                    if (!placedPending) {
-                        placedPending = true
-                        scope.launch {
-                            runCatching {
-                                store?.client?.cropPlacedPhoto(
-                                    cropping,
-                                    placedCrop.x,
-                                    placedCrop.y,
-                                    placedCrop.width,
-                                    placedRatio,
-                                )
-                            }
-                            refreshedPlacement =
-                                PhotoCropped(cropping, placedCrop, placedRatio.toFloat())
-                            placedPending = false
-                            croppingPlaced = null
-                        }
-                    }
-                },
-                onBack = { croppingPlaced = null },
-                modifier = sealedOff,
-            )
-        }
-
-        val editing = profile
-        if (editing != null) {
-            BackHandler {
-                profile = when (editing.step) {
-                    ProfileStep.ConfirmEmail -> editing.copy(step = ProfileStep.Details)
-                    else -> null
                 }
             }
-            ProfileScreen(
-                state = editing,
-                avatar = avatar,
-                onStateChange = { profile = it },
-                onPickAvatar = pickAvatar,
-                onClearAvatar = {
-                    val held = preferences.avatarPhotoId
-                    val bare = preferences.copy(avatarPhotoId = null)
-                    preferences = bare
-                    settings.save(bare)
-                    rememberProfile(bare.name, null)
-                    avatar = null
+
+            LaunchedEffect(vaultEpoch, store) {
+                if (vaultEpoch == 0) {
+                    return@LaunchedEffect
+                }
+                val held = runCatching { store?.client?.profile() }.getOrNull()
+                    ?: return@LaunchedEffect
+                favourite = held.favouriteCharacter?.toDomain() ?: Character.Bunny
+                if (held.updatedAtMs == 0L) {
+                    if (preferences.name.isNotBlank() || preferences.avatarPhotoId != null) {
+                        rememberProfile(preferences.name, preferences.avatarPhotoId)
+                    }
+                    return@LaunchedEffect
+                }
+                val adopted = preferences.copy(
+                    name = held.displayName.orEmpty(),
+                    avatarPhotoId = held.avatarPhotoId,
+                )
+                if (adopted != preferences) {
+                    preferences = adopted
+                    settings.save(adopted)
+                }
+            }
+
+            LaunchedEffect(preferences.avatarPhotoId, store, vaultEpoch) {
+                avatar = preferences.avatarPhotoId?.let { library.thumbnail(it) }
+            }
+
+            val sealedOff = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { },
+            )
+
+            val framed = framingPhoto
+            if (framed != null) {
+                BackHandler { framingPhoto = null }
+                LaunchedEffect(framed) {
+                    val held = framings[framed]
+                        ?: runCatching { store?.client?.photoFraming(framed) }
+                            .getOrNull()
+                            ?.takeIf { it.size == 3 }
+                            ?.let { PhotoFraming(it[0], it[1], it[2]) }
                     if (held != null) {
-                        scope.launch {
-                            runCatching {
-                                store?.forgetPhoto(apiBaseUrl, session.accessToken(), held)
+                        framing = held
+                    }
+                    framingImage = library.original(framed)
+                }
+                CropScreen(
+                    photo = framingImage,
+                    framing = framing,
+                    pending = framingPending,
+                    onFramingChange = { framing = it },
+                    onSubmit = {
+                        if (!framingPending) {
+                            framingPending = true
+                            scope.launch {
+                                runCatching {
+                                    store?.client?.framePhoto(
+                                        framed,
+                                        framing.x,
+                                        framing.y,
+                                        framing.width,
+                                    )
+                                }
+                                framings = framings + (framed to framing)
+                                library.thumbnail(framed)?.let { fresh ->
+                                    refreshedCover = PhotoCover(framed, fresh)
+                                }
+                                framingPending = false
+                                framingPhoto = null
+                                coversEpoch += 1
                             }
                         }
-                    }
-                },
-                onSubmit = {
-                    if (!editing.pending) {
-                        profile = editing.copy(pending = true, error = null)
-                        scope.launch {
-                            profile = submitProfile(
-                                state = editing,
-                                apiBaseUrl = apiBaseUrl,
-                                session = session,
-                                client = store?.client,
-                                onNameChange = { chosen ->
-                                    val named = preferences.copy(name = chosen)
-                                    preferences = named
-                                    settings.save(named)
-                                    rememberProfile(chosen, named.avatarPhotoId)
-                                },
-                            )
-                        }
-                    }
-                },
-                onBack = { profile = null },
-                modifier = sealedOff,
-            )
-        }
-
-        val rounding = avatarFraming
-        if (rounding != null) {
-            BackHandler { avatarFraming = null }
-            LaunchedEffect(rounding) {
-                framingImage = library.original(rounding)
+                    },
+                    onBack = { framingPhoto = null },
+                    modifier = sealedOff,
+                )
             }
-            CropScreen(
-                photo = framingImage,
-                framing = framing,
-                pending = framingPending,
-                title = "Frame your photo",
-                blurb = "Drag to move it, pinch to change how much it holds.",
-                ratio = PhotoFraming.SquareTallness,
-                round = true,
-                onFramingChange = { framing = it },
-                onSubmit = {
-                    if (!framingPending) {
-                        framingPending = true
-                        scope.launch {
-                            runCatching {
-                                store?.client?.frameAvatar(
-                                    rounding,
-                                    framing.x,
-                                    framing.y,
-                                    framing.width,
+
+            val cropping = croppingPlaced
+            if (cropping != null) {
+                BackHandler { croppingPlaced = null }
+                LaunchedEffect(cropping) {
+                    runCatching { store?.client?.placedCrop(cropping) }
+                        .getOrNull()
+                        ?.takeIf { it.size == 4 }
+                        ?.let {
+                            placedCrop = PhotoFraming(it[0], it[1], it[2])
+                            placedRatio = it[3]
+                        }
+                    placedImage = library.original(cropping)
+                }
+                CropScreen(
+                    photo = placedImage,
+                    framing = placedCrop,
+                    pending = placedPending,
+                    title = "Crop the photo",
+                    blurb = "Drag to move it, pinch to change how much it holds. Pick any shape " +
+                        "below, or slide to your own.",
+                    ratio = placedRatio,
+                    adjustableRatio = true,
+                    onRatioChange = { placedRatio = it },
+                    onFramingChange = { placedCrop = it },
+                    onSubmit = {
+                        if (!placedPending) {
+                            placedPending = true
+                            scope.launch {
+                                runCatching {
+                                    store?.client?.cropPlacedPhoto(
+                                        cropping,
+                                        placedCrop.x,
+                                        placedCrop.y,
+                                        placedCrop.width,
+                                        placedRatio,
+                                    )
+                                }
+                                refreshedPlacement =
+                                    PhotoCropped(cropping, placedCrop, placedRatio.toFloat())
+                                placedPending = false
+                                croppingPlaced = null
+                            }
+                        }
+                    },
+                    onBack = { croppingPlaced = null },
+                    modifier = sealedOff,
+                )
+            }
+
+            val editing = profile
+            if (editing != null) {
+                BackHandler {
+                    profile = when (editing.step) {
+                        ProfileStep.ConfirmEmail -> editing.copy(step = ProfileStep.Details)
+                        else -> null
+                    }
+                }
+                ProfileScreen(
+                    state = editing,
+                    avatar = avatar,
+                    onStateChange = { profile = it },
+                    onPickAvatar = pickAvatar,
+                    onClearAvatar = {
+                        val held = preferences.avatarPhotoId
+                        val bare = preferences.copy(avatarPhotoId = null)
+                        preferences = bare
+                        settings.save(bare)
+                        rememberProfile(bare.name, null)
+                        avatar = null
+                        if (held != null) {
+                            scope.launch {
+                                runCatching {
+                                    store?.forgetPhoto(apiBaseUrl, session.accessToken(), held)
+                                }
+                            }
+                        }
+                    },
+                    onSubmit = {
+                        if (!editing.pending) {
+                            profile = editing.copy(pending = true, error = null)
+                            scope.launch {
+                                profile = submitProfile(
+                                    state = editing,
+                                    apiBaseUrl = apiBaseUrl,
+                                    session = session,
+                                    client = store?.client,
+                                    onNameChange = { chosen ->
+                                        val named = preferences.copy(name = chosen)
+                                        preferences = named
+                                        settings.save(named)
+                                        rememberProfile(chosen, named.avatarPhotoId)
+                                    },
                                 )
                             }
-                            avatar = library.thumbnail(rounding)
-                            framingPending = false
-                            avatarFraming = null
                         }
-                    }
-                },
-                onBack = { avatarFraming = null },
-                modifier = sealedOff,
-            )
-        }
+                    },
+                    onBack = { profile = null },
+                    modifier = sealedOff,
+                )
+            }
 
-        val setup = pinSetup
-        if (setup != null) {
-            BackHandler { pinSetup = null }
-            PinSetup(
-                mode = setup,
-                onDone = {
-                    if (setup == PinSetupMode.Create) {
-                        val guarded = preferences.copy(lockEnabled = true)
-                        preferences = guarded
-                        settings.save(guarded)
-                    }
-                    pinAccepted = true
-                    pinSetup = null
-                },
-                onCancel = { pinSetup = null },
-                modifier = sealedOff,
-            )
+            val rounding = avatarFraming
+            if (rounding != null) {
+                BackHandler { avatarFraming = null }
+                LaunchedEffect(rounding) {
+                    framingImage = library.original(rounding)
+                }
+                CropScreen(
+                    photo = framingImage,
+                    framing = framing,
+                    pending = framingPending,
+                    title = "Frame your photo",
+                    blurb = "Drag to move it, pinch to change how much it holds.",
+                    ratio = PhotoFraming.SquareTallness,
+                    round = true,
+                    onFramingChange = { framing = it },
+                    onSubmit = {
+                        if (!framingPending) {
+                            framingPending = true
+                            scope.launch {
+                                runCatching {
+                                    store?.client?.frameAvatar(
+                                        rounding,
+                                        framing.x,
+                                        framing.y,
+                                        framing.width,
+                                    )
+                                }
+                                avatar = library.thumbnail(rounding)
+                                framingPending = false
+                                avatarFraming = null
+                            }
+                        }
+                    },
+                    onBack = { avatarFraming = null },
+                    modifier = sealedOff,
+                )
+            }
+
+            val setup = pinSetup
+            if (setup != null) {
+                BackHandler { pinSetup = null }
+                PinSetup(
+                    mode = setup,
+                    onDone = {
+                        if (setup == PinSetupMode.Create) {
+                            val guarded = preferences.copy(lockEnabled = true)
+                            preferences = guarded
+                            settings.save(guarded)
+                        }
+                        pinAccepted = true
+                        pinSetup = null
+                    },
+                    onCancel = { pinSetup = null },
+                    modifier = sealedOff,
+                )
+            }
         }
     }
 }

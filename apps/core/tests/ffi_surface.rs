@@ -1,12 +1,15 @@
 #![cfg(feature = "ffi")]
 
 use leafypuff_core::ffi::{
-    FfiEntry, FfiForeignLettering, FfiLettering, FfiPhoto, FfiPlacedSticker, FfiStyleRun,
-    LeafyPuffCore, LeafyPuffCoreError,
+    FfiEntry, FfiForeignLettering, FfiForeignSticker, FfiLettering, FfiPhoto, FfiPlacedSticker,
+    FfiStyleRun, LeafyPuffCore, LeafyPuffCoreError,
 };
 
 fn draft(id: &str) -> FfiEntry {
     FfiEntry {
+        foreign_character: None,
+        foreign_stickers: Vec::new(),
+        character: leafypuff_core::domain::Character::Bunny,
         id: id.to_owned(),
         date: "2026-08-31".to_owned(),
         mood: leafypuff_core::domain::Mood::Loved,
@@ -213,4 +216,64 @@ fn foreign_items_keep_their_place() {
         leafypuff_core::domain::Entry::try_from(FfiEntry::from(stored.clone())).expect("valid");
 
     assert_eq!(back.letterings, stored.letterings);
+}
+
+#[tokio::test]
+async fn a_turtle_entry_crosses_the_ffi() {
+    let (_dir, core) = core().await;
+    let id = "11111111-1111-4111-8111-1111111111aa";
+
+    core.save_entry(FfiEntry {
+        character: leafypuff_core::domain::Character::Turtle,
+        ..draft(id)
+    })
+    .await
+    .expect("saves");
+
+    let found = core
+        .entry_by_id(id.to_owned())
+        .await
+        .expect("reads")
+        .expect("the entry exists");
+    assert_eq!(found.character, leafypuff_core::domain::Character::Turtle);
+}
+
+#[tokio::test]
+async fn a_foreign_sticker_crosses_the_ffi_unchanged() {
+    let (_dir, core) = core().await;
+    let id = "11111111-1111-4111-8111-1111111111bb";
+    let dragon = FfiForeignSticker {
+        key: "dragon-1".to_owned(),
+        kind: "dragonWave".to_owned(),
+        x: 0.3,
+        y: 0.7,
+        size: 80.0,
+        rotation: 15.0,
+    };
+
+    core.save_entry(FfiEntry {
+        foreign_stickers: vec![dragon.clone()],
+        ..draft(id)
+    })
+    .await
+    .expect("saves");
+    let first = core
+        .entry_by_id(id.to_owned())
+        .await
+        .expect("reads")
+        .expect("exists");
+    core.save_entry(FfiEntry {
+        title: "Edited".to_owned(),
+        ..first
+    })
+    .await
+    .expect("saves again");
+    let second = core
+        .entry_by_id(id.to_owned())
+        .await
+        .expect("reads")
+        .expect("exists");
+
+    assert_eq!(second.foreign_stickers, vec![dragon]);
+    assert_eq!(second.stickers.len(), 1);
 }

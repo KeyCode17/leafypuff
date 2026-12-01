@@ -18,6 +18,7 @@ async fn entities_round_trip_against_the_migrated_schema() {
         .expect("migrations apply");
 
     entries::ActiveModel {
+        character: Set(None),
         id: Set("11111111-1111-4111-8111-111111111111".to_owned()),
         date: Set("2026-08-31".to_owned()),
         mood: Set("loved".to_owned()),

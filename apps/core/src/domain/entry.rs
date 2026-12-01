@@ -2,11 +2,12 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::character::Character;
 use super::error::{CoreError, ERR_ENTRY_ID_INVALID};
 use super::lettering::LetteringItem;
 use super::mood::Mood;
 use super::photo::{COVER_ORDINAL, PhotoRef};
-use super::sticker::PlacedSticker;
+use super::sticker::{ForeignSticker, PlacedSticker};
 use super::weather::{Location, Weather};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -43,6 +44,8 @@ pub struct Entry {
     pub id: EntryId,
     pub date: NaiveDate,
     pub mood: Mood,
+    pub character: Character,
+    pub foreign_character: Option<String>,
     pub title: String,
     pub body: String,
     pub tags: Vec<String>,
@@ -50,6 +53,7 @@ pub struct Entry {
     pub location: Option<Location>,
     pub photos: Vec<PhotoRef>,
     pub stickers: Vec<PlacedSticker>,
+    pub foreign_stickers: Vec<ForeignSticker>,
     pub letterings: Vec<LetteringItem>,
     pub letterings_updated_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,

@@ -19,6 +19,7 @@ pub enum Entries {
     Letterings,
     LetteringsNonce,
     LetteringsUpdatedAt,
+    Character,
 }
 
 #[derive(DeriveIden)]
@@ -60,4 +61,5 @@ pub enum Profile {
     AvatarY,
     AvatarWidth,
     UpdatedAtMs,
+    FavouriteCharacter,
 }

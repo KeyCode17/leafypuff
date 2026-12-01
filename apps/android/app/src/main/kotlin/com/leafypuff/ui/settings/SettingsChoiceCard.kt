@@ -1,5 +1,6 @@
 package com.leafypuff.ui.settings
 
+import com.leafypuff.domain.Character
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +30,10 @@ private val PillPaddingV = 9.dp
 internal fun SettingsChoiceCard(
     stickerPack: StickerPack,
     textSize: TextSize,
+    favourite: Character,
     onStickerPackChange: (StickerPack) -> Unit,
     onTextSizeChange: (TextSize) -> Unit,
+    onFavouriteChange: (Character) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsCard(
@@ -38,6 +41,15 @@ internal fun SettingsChoiceCard(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(GroupGap),
     ) {
+        ChoiceGroup(label = "Favourite character") {
+            Character.entries.forEach { character ->
+                ChoicePill(
+                    label = character.label,
+                    selected = character == favourite,
+                    onClick = { onFavouriteChange(character) },
+                )
+            }
+        }
         ChoiceGroup(label = "Sticker pack") {
             StickerPack.entries.forEach { pack ->
                 ChoicePill(
