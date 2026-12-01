@@ -6,7 +6,7 @@ use leafypuff_api::application::iam::{
     StartEmailChangeInput, StartPasswordResetInput, StartSignInInput, VerifyEmailInput,
 };
 use leafypuff_api::domain::iam::policy::OTP_TTL_SECONDS;
-use leafypuff_api::domain::iam::{IamError, OtpCode, OtpPurpose};
+use leafypuff_api::domain::iam::{Clock, IamError, Invite, OtpCode, OtpPurpose, email};
 
 const EMAIL: &str = "Person@Example.test";
 const NORMALISED: &str = "person@example.test";
@@ -141,6 +141,90 @@ async fn a_closed_registration_answers_a_taken_address_the_same_way() {
     assert_eq!(world.accounts.snapshot().len(), 1);
     assert_eq!(world.mailer.sent().len(), mailed);
     assert!(world.mailer.notices().is_empty());
+}
+
+fn closed_world() -> World {
+    let mut world = World::default();
+    world.services.registration_open = false;
+    world
+}
+
+fn invite(world: &World, raw: &str) {
+    world.invites.put(Invite {
+        email: email::normalise(raw),
+        invited_at: world.clock.now(),
+        invited_by: None,
+        used_at: None,
+    });
+}
+
+#[tokio::test]
+async fn a_closed_registration_lets_an_invited_address_register() {
+    let world = closed_world();
+    invite(&world, NORMALISED);
+    world.generator.queue("123456");
+
+    world
+        .register()
+        .execute(registration())
+        .await
+        .expect("an invited address registers");
+
+    assert_eq!(world.accounts.snapshot().len(), 1);
+    assert_eq!(world.mailer.sent().len(), 1);
+    let held = world.invites.get(NORMALISED).expect("the invite stays");
+    assert_eq!(held.used_at, Some(world.clock.now()));
+}
+
+#[tokio::test]
+async fn a_closed_registration_matches_an_invite_whatever_its_case() {
+    let world = closed_world();
+    invite(&world, " PERSON@example.TEST ");
+    world.generator.queue("123456");
+
+    world
+        .register()
+        .execute(registration())
+        .await
+        .expect("an invited address registers");
+
+    assert_eq!(world.accounts.snapshot().len(), 1);
+}
+
+#[tokio::test]
+async fn an_uninvited_address_pays_a_hash_and_stores_nothing() {
+    let world = closed_world();
+    invite(&world, "someone-else@example.test");
+
+    world
+        .register()
+        .execute(registration())
+        .await
+        .expect("an uninvited address is answered like any other");
+
+    assert_eq!(world.hasher.hashes(), 1);
+    assert!(world.accounts.snapshot().is_empty());
+    assert!(world.mailer.sent().is_empty());
+    assert!(world.mailer.notices().is_empty());
+}
+
+#[tokio::test]
+async fn an_invited_address_that_never_verified_gets_a_fresh_code() {
+    let world = closed_world();
+    invite(&world, NORMALISED);
+    world.generator.queue("123456");
+    world.generator.queue("654321");
+
+    for _ in 0..2 {
+        world
+            .register()
+            .execute(registration())
+            .await
+            .expect("an invited address registers");
+    }
+
+    assert_eq!(world.accounts.snapshot().len(), 1);
+    assert_eq!(world.mailer.sent().len(), 2);
 }
 
 #[tokio::test]

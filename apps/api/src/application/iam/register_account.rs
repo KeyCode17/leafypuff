@@ -3,7 +3,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::domain::iam::{
-    Account, AccountRepository, EmailSender, IamError, OtpPurpose, PasswordHasher, email,
+    Account, AccountRepository, Clock, EmailSender, IamError, InviteRepository, OtpPurpose,
+    PasswordHasher, email,
 };
 
 use super::issue_challenge::IssueChallenge;
@@ -19,6 +20,8 @@ pub struct RegisterAccount {
     hasher: Arc<dyn PasswordHasher>,
     mail: Arc<dyn EmailSender>,
     challenge: IssueChallenge,
+    invites: Arc<dyn InviteRepository>,
+    clock: Arc<dyn Clock>,
     open: bool,
 }
 
@@ -28,6 +31,8 @@ impl RegisterAccount {
         hasher: Arc<dyn PasswordHasher>,
         mail: Arc<dyn EmailSender>,
         challenge: IssueChallenge,
+        invites: Arc<dyn InviteRepository>,
+        clock: Arc<dyn Clock>,
         open: bool,
     ) -> Self {
         Self {
@@ -35,16 +40,20 @@ impl RegisterAccount {
             hasher,
             mail,
             challenge,
+            invites,
+            clock,
             open,
         }
     }
 
     pub async fn execute(&self, input: RegisterInput) -> Result<(), IamError> {
-        if !self.open {
+        let address = email::normalise(&input.email);
+        let invited = !self.open && self.invites.find(&address).await?.is_some();
+        if !self.open && !invited {
+            self.hasher.hash(&input.password)?;
             return Ok(());
         }
 
-        let address = email::normalise(&input.email);
         let attempt = self
             .accounts
             .insert(Account {
@@ -67,6 +76,10 @@ impl RegisterAccount {
             }
             Err(error) => return Err(error),
         };
+
+        if invited {
+            self.invites.mark_used(&address, self.clock.now()).await?;
+        }
 
         self.challenge
             .execute(stored.id, &address, OtpPurpose::VerifyEmail)

@@ -20,7 +20,7 @@ use crate::media_repositories::{InMemoryMedia, InMemoryObjects};
 use crate::privacy_repositories::{InMemoryRequests, RecordingEraser};
 use crate::rbac_repositories::{InMemoryAudit, InMemoryRoles};
 use crate::release_repositories::{InMemoryCampaigns, InMemoryGates};
-use crate::repositories::{InMemoryAccounts, InMemoryCredentials, InMemoryOtps};
+use crate::repositories::{InMemoryAccounts, InMemoryCredentials, InMemoryInvites, InMemoryOtps};
 use crate::sync_repositories::{
     InMemoryCheckpoints, InMemoryConflicts, InMemoryEntries, InMemoryIdempotency,
     InMemoryWrappedKeys,
@@ -28,6 +28,7 @@ use crate::sync_repositories::{
 
 pub struct World {
     pub accounts: InMemoryAccounts,
+    pub invites: InMemoryInvites,
     pub credentials: InMemoryCredentials,
     pub otps: InMemoryOtps,
     pub clock: FixedClock,
@@ -60,6 +61,7 @@ pub struct World {
 impl Default for World {
     fn default() -> Self {
         let accounts = InMemoryAccounts::default();
+        let invites = InMemoryInvites::default();
         let credentials = InMemoryCredentials::default();
         let otps = InMemoryOtps::default();
         let clock = FixedClock::new(
@@ -82,6 +84,7 @@ impl Default for World {
             generator: Arc::new(generator.clone()),
             mail: Arc::new(mailer.clone()),
             clock: Arc::new(clock.clone()),
+            invites: Arc::new(invites.clone()),
             registration_open: true,
         };
 
@@ -146,6 +149,7 @@ impl Default for World {
 
         Self {
             accounts,
+            invites,
             credentials,
             otps,
             clock,

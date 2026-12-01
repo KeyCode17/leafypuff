@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use leafypuff_api::domain::iam::{
-    Account, AccountRepository, IamError, OtpCode, OtpPurpose, OtpRepository, Profile,
-    RefreshToken, RefreshTokenRepository,
+    Account, AccountRepository, IamError, Invite, InviteRepository, OtpCode, OtpPurpose,
+    OtpRepository, Profile, RefreshToken, RefreshTokenRepository,
 };
 use uuid::Uuid;
 
@@ -221,6 +221,67 @@ impl RefreshTokenRepository for InMemoryCredentials {
             .filter(|row| row.account_id == account_id && row.revoked_at.is_none())
         {
             row.revoked_at = Some(at);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct InMemoryInvites {
+    rows: Arc<Mutex<Vec<Invite>>>,
+}
+
+impl InMemoryInvites {
+    pub fn put(&self, invite: Invite) {
+        self.rows
+            .lock()
+            .expect("the invite lock holds")
+            .push(invite);
+    }
+
+    pub fn get(&self, email: &str) -> Option<Invite> {
+        self.rows
+            .lock()
+            .expect("the invite lock holds")
+            .iter()
+            .find(|held| held.email == email)
+            .cloned()
+    }
+}
+
+#[async_trait]
+impl InviteRepository for InMemoryInvites {
+    async fn find(&self, email: &str) -> Result<Option<Invite>, IamError> {
+        Ok(self.get(email))
+    }
+
+    async fn list(&self) -> Result<Vec<Invite>, IamError> {
+        let mut held = self.rows.lock().expect("the invite lock holds").clone();
+        held.sort_by(|left, right| right.invited_at.cmp(&left.invited_at));
+        Ok(held)
+    }
+
+    async fn add(&self, invite: Invite) -> Result<Invite, IamError> {
+        if let Some(existing) = self.get(&invite.email) {
+            return Ok(existing);
+        }
+        self.put(invite.clone());
+        Ok(invite)
+    }
+
+    async fn remove(&self, email: &str) -> Result<bool, IamError> {
+        let mut rows = self.rows.lock().expect("the invite lock holds");
+        let before = rows.len();
+        rows.retain(|held| held.email != email);
+        Ok(rows.len() != before)
+    }
+
+    async fn mark_used(&self, email: &str, at: DateTime<Utc>) -> Result<(), IamError> {
+        let mut rows = self.rows.lock().expect("the invite lock holds");
+        if let Some(held) = rows.iter_mut().find(|held| held.email == email) {
+            if held.used_at.is_none() {
+                held.used_at = Some(at);
+            }
         }
         Ok(())
     }

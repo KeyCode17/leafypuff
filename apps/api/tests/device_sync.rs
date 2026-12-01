@@ -19,8 +19,8 @@ use leafypuff_api::domain::iam::{Account, AccountRepository, TokenIssuer, TokenV
 use leafypuff_api::http::{AppState, build_router};
 use leafypuff_api::infrastructure::DependencyProbe;
 use leafypuff_api::infrastructure::iam::{
-    Argon2Hasher, Blake3Otp, JwtTokenIssuer, PgAccountRepository, PgOtpRepository,
-    PgRefreshTokenRepository, ResendEmailSender, SystemClock,
+    Argon2Hasher, Blake3Otp, JwtTokenIssuer, PgAccountRepository, PgInviteRepository,
+    PgOtpRepository, PgRefreshTokenRepository, ResendEmailSender, SystemClock,
 };
 use leafypuff_api::infrastructure::sync::{
     PgCheckpointStore, PgConflictSink, PgEntryStore, PgIdempotencyStore, PgWrappedKeyStore,
@@ -98,6 +98,7 @@ async fn server() -> Option<(String, DatabaseConnection, Uuid, String)> {
                 .expect("the mailer builds"),
             ),
             clock: Arc::new(SystemClock),
+            invites: Arc::new(PgInviteRepository::new(connection.clone())),
             registration_open: true,
         },
         sync: SyncServices {
