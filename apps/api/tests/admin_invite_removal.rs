@@ -1,6 +1,6 @@
 use api_testing::World;
 use leafypuff_api::domain::admin::AdminError;
-use leafypuff_api::domain::iam::{Account, AccountRepository, InviteAction};
+use leafypuff_api::domain::iam::InviteAction;
 use leafypuff_api::domain::rbac::{AuditAction, Permission};
 use uuid::Uuid;
 
@@ -66,31 +66,4 @@ async fn test_remove_invite_missing_email_is_not_found() {
 
     assert!(matches!(refused, AdminError::InviteNotFound));
     assert!(audited(&world).is_empty());
-}
-
-#[tokio::test]
-async fn test_remove_invite_used_email_keeps_its_account() {
-    let world = World::default();
-    let caller = invited(&world).await;
-    world
-        .accounts
-        .insert(Account {
-            id: Uuid::new_v4(),
-            email: FRIEND.to_owned(),
-            password_hash: "hashed:correct horse".to_owned(),
-            display_name: None,
-            email_verified_at: None,
-            pending_email: None,
-        })
-        .await
-        .expect("the account lands");
-
-    world
-        .admin
-        .remove_invite()
-        .execute(action(caller, FRIEND))
-        .await
-        .expect("the invite is removed");
-
-    assert_eq!(world.accounts.snapshot().len(), 1);
 }

@@ -6,10 +6,11 @@ use uuid::Uuid;
 
 use crate::domain::privacy::{Eraser, PrivacyError};
 
-const STEPS: [&str; 4] = [
+const STEPS: [&str; 5] = [
     "UPDATE audit_subjects SET account_id = NULL, email = NULL WHERE account_id = $1",
     "DELETE FROM wrapped_content_keys WHERE account_id = $1",
     "DELETE FROM sync_field_conflicts WHERE account_id = $1",
+    "DELETE FROM registration_invites WHERE email = (SELECT email FROM accounts WHERE id = $1)",
     "DELETE FROM accounts WHERE id = $1",
 ];
 

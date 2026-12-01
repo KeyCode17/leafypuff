@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::domain::rbac::error::ERR_UNKNOWN_PERMISSION;
@@ -29,8 +30,10 @@ impl PgRoleRepository {
 
         let mut by_role: HashMap<Uuid, Vec<Permission>> = HashMap::new();
         for grant in grants {
-            let permission = Permission::parse(&grant.permission)
-                .ok_or_else(|| RbacError::Storage(ERR_UNKNOWN_PERMISSION.to_owned()))?;
+            let Some(permission) = Permission::parse(&grant.permission) else {
+                warn!(permission = %grant.permission, "{ERR_UNKNOWN_PERMISSION}");
+                continue;
+            };
             by_role.entry(grant.role_id).or_default().push(permission);
         }
 

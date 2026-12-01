@@ -30,7 +30,7 @@ impl AddInvite {
         let outcome = self
             .invites
             .add(Invite {
-                email: address.clone(),
+                email: address,
                 invited_at: Utc::now(),
                 invited_by: Some(action.actor_id),
                 used_at: None,
@@ -39,7 +39,7 @@ impl AddInvite {
             .map_err(iam_to_admin)?;
         if let InviteOutcome::Created(_) = outcome {
             self.access
-                .record(action.actor_id, AuditAction::InviteAdded, address)
+                .record(action.actor_id, AuditAction::InviteAdded, String::new())
                 .await?;
         }
         Ok(outcome.into_invite())

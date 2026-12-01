@@ -54,6 +54,14 @@ async fn test_add_invite_new_email_lists_and_audits_it() {
     assert!(stored.used_at.is_none());
     assert_eq!(listed(&world, caller).await, vec![FRIEND]);
     assert_eq!(audited(&world), vec![AuditAction::InviteAdded]);
+    assert!(
+        world
+            .audit
+            .snapshot()
+            .iter()
+            .all(|event| !event.detail.contains(FRIEND)),
+        "an auditor must not read invited addresses"
+    );
 }
 
 #[tokio::test]
@@ -94,7 +102,7 @@ async fn test_add_invite_malformed_email_is_invalid() {
     let world = World::default();
     let caller = owner(&world);
 
-    for raw in ["", "no-at", "a@", "@b", "a b@c", "a@b@c"] {
+    for raw in ["", "no-at", "a@", "@b", "a b@c", "a@b@c", "a\u{0}@b.c"] {
         let refused = world
             .admin
             .add_invite()

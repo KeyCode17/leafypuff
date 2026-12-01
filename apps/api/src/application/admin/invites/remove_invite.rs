@@ -28,7 +28,7 @@ impl RemoveInvite {
             return Err(AdminError::InviteNotFound);
         }
         self.access
-            .record(action.actor_id, AuditAction::InviteRemoved, address)
+            .record(action.actor_id, AuditAction::InviteRemoved, String::new())
             .await
     }
 }

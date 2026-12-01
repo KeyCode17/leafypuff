@@ -5,7 +5,10 @@ pub fn normalise(input: &str) -> String {
 }
 
 pub fn is_usable(address: &str) -> bool {
-    if address.chars().any(char::is_whitespace) {
+    if address
+        .chars()
+        .any(|letter| letter.is_whitespace() || letter.is_control())
+    {
         return false;
     }
     let mut parts = address.split(SEPARATOR);

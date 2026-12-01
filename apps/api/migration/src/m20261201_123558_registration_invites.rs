@@ -77,10 +77,9 @@ impl MigrationTrait for Migration {
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
             .get_connection()
-            .execute_unprepared(&format!(
-                "DELETE FROM role_permissions WHERE role_id = '{OWNER}' \
-                 AND permission IN ('invite:read', 'invite:write')"
-            ))
+            .execute_unprepared(
+                "DELETE FROM role_permissions WHERE permission IN ('invite:read', 'invite:write')",
+            )
             .await?;
         manager
             .drop_table(Table::drop().table(RegistrationInvites::Table).to_owned())

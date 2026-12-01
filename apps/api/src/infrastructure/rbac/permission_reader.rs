@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::domain::rbac::error::ERR_UNKNOWN_PERMISSION;
@@ -39,8 +40,10 @@ impl PermissionReader for PgPermissionReader {
 
         let mut held = Vec::with_capacity(grants.len());
         for grant in grants {
-            let permission = Permission::parse(&grant.permission)
-                .ok_or_else(|| RbacError::Storage(ERR_UNKNOWN_PERMISSION.to_owned()))?;
+            let Some(permission) = Permission::parse(&grant.permission) else {
+                warn!(permission = %grant.permission, "{ERR_UNKNOWN_PERMISSION}");
+                continue;
+            };
             if !held.contains(&permission) {
                 held.push(permission);
             }
