@@ -12,6 +12,6 @@ export const INVITE_COPY = {
 	INVALID_EMAIL: "Enter an email address",
 	COLUMN_EMAIL: "Email",
 	COLUMN_INVITED: "Invited",
-	COLUMN_USED: "Registered",
+	COLUMN_USED: "Signed up",
 	LIST_FAILED: "The invite list could not be loaded.",
 } as const

@@ -16,4 +16,10 @@ describe("inviteSchema", () => {
 		).toBe(true)
 		expect(inviteSchema.safeParse({ email: "no-at" }).success).toBe(false)
 	})
+
+	it("accepts a pasted address with surrounding spaces, as the server trims it", () => {
+		expect(
+			inviteSchema.safeParse({ email: " friend@example.test " }).success,
+		).toBe(true)
+	})
 })
