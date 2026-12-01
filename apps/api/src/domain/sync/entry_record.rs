@@ -1,4 +1,4 @@
-use leafypuff_core::domain::Mood;
+use leafypuff_core::domain::{Character, Mood};
 use uuid::Uuid;
 
 use super::envelope::FieldEnvelope;
@@ -21,6 +21,7 @@ pub struct EntryRecord {
     pub title: FieldEnvelope,
     pub body: FieldEnvelope,
     pub letterings: Option<FieldEnvelope>,
+    pub character: Option<Character>,
 }
 
 impl EntryRecord {

@@ -467,3 +467,75 @@ async fn pull_omits_letterings_when_absent_and_includes_it_when_present() {
     );
     assert_eq!(headers["updated_at_ms"], json!(15));
 }
+
+#[tokio::test]
+async fn an_unknown_character_is_refused_like_an_unknown_mood() {
+    let world = World::default();
+    let account_id = Uuid::new_v4();
+    let device_id = Uuid::new_v4();
+    let mut dragon = record(Uuid::new_v4(), device_id, 10);
+    dragon["character"] = json!("dragon");
+    let mut moody = record(Uuid::new_v4(), device_id, 10);
+    moody["mood"] = json!("dragon");
+
+    let (character_status, _) = send(
+        router(&world),
+        push_request(
+            account_id,
+            device_id,
+            "dragon",
+            json!({ "records": [dragon] }),
+        ),
+    )
+    .await;
+    let (mood_status, _) = send(
+        router(&world),
+        push_request(
+            account_id,
+            device_id,
+            "moody",
+            json!({ "records": [moody] }),
+        ),
+    )
+    .await;
+
+    assert_eq!(mood_status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(character_status, mood_status);
+}
+
+#[tokio::test]
+async fn a_pushed_character_comes_back_from_a_pull() {
+    let world = World::default();
+    let account_id = Uuid::new_v4();
+    let device_id = Uuid::new_v4();
+    let plain = Uuid::new_v4();
+    let turtle = Uuid::new_v4();
+    let mut with_character = record(turtle, device_id, 20);
+    with_character["character"] = json!("turtle");
+
+    let (status, _) = send(
+        router(&world),
+        push_request(
+            account_id,
+            device_id,
+            "turtle",
+            json!({ "records": [record(plain, device_id, 10), with_character] }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, body) = send(router(&world), pull_request(account_id, Uuid::new_v4(), 0)).await;
+    let records = body["data"]["records"]
+        .as_array()
+        .expect("records is an array");
+    let find = |id: Uuid| {
+        records
+            .iter()
+            .find(|row| row["id"] == json!(id))
+            .expect("the record comes back")
+            .clone()
+    };
+    assert_eq!(find(turtle)["character"], json!("turtle"));
+    assert_eq!(find(plain)["character"], Value::Null);
+}

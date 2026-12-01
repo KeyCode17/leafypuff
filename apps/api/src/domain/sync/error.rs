@@ -1,4 +1,5 @@
 pub const ERR_UNKNOWN_MOOD: &str = "Stored mood is not a known variant";
+pub const ERR_UNKNOWN_CHARACTER: &str = "Stored character is not a known variant";
 pub const ERR_UNKNOWN_KEY_KIND: &str = "Stored wrapped key kind is not a known variant";
 pub const ERR_TAGS_UNREADABLE: &str = "Stored tags are not a json array of strings";
 

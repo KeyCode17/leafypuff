@@ -1,6 +1,6 @@
 use chrono::{NaiveDate, Utc};
 use leafypuff_core::domain::{
-    Entry, EntryId, Location, Mood, MoodGroup, PhotoRef, PlacedSticker, Sticker, Weather,
+    Character, Entry, EntryId, Location, Mood, MoodGroup, PhotoRef, PlacedSticker, Sticker, Weather,
 };
 
 #[test]
@@ -109,4 +109,28 @@ fn cover_is_the_ordinal_zero_photo_and_nothing_else() {
         ..entry
     };
     assert!(coverless.cover().is_none());
+}
+
+#[test]
+fn character_ids_round_trip() {
+    for character in Character::ALL {
+        assert_eq!(Character::parse(character.as_str()).ok(), Some(character));
+    }
+    assert_eq!(
+        Character::ALL.map(Character::as_str),
+        ["bunny", "cat", "turtle"]
+    );
+}
+
+#[test]
+fn character_read_falls_back_to_bunny() {
+    assert_eq!(Character::read(None), Character::Bunny);
+    assert_eq!(Character::read(Some("dragon")), Character::Bunny);
+    assert_eq!(Character::read(Some("cat")), Character::Cat);
+    assert_eq!(Character::default(), Character::Bunny);
+}
+
+#[test]
+fn character_parse_refuses_unknown() {
+    assert!(Character::parse("dragon").is_err());
 }

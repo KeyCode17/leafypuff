@@ -1,8 +1,8 @@
-use leafypuff_core::domain::Mood;
+use leafypuff_core::domain::{Character, Mood};
 use sea_orm::{ActiveValue, DbErr};
 use serde_json::Value;
 
-use crate::domain::sync::error::{ERR_TAGS_UNREADABLE, ERR_UNKNOWN_MOOD};
+use crate::domain::sync::error::{ERR_TAGS_UNREADABLE, ERR_UNKNOWN_CHARACTER, ERR_UNKNOWN_MOOD};
 use crate::domain::sync::{EntryRecord, FieldEnvelope, SyncError};
 
 use super::entity::entries;
@@ -14,6 +14,12 @@ pub fn storage(error: DbErr) -> SyncError {
 pub fn record(row: entries::Model) -> Result<EntryRecord, SyncError> {
     let mood =
         Mood::parse(&row.mood).map_err(|_| SyncError::Storage(ERR_UNKNOWN_MOOD.to_owned()))?;
+    let character = row
+        .character
+        .as_deref()
+        .map(Character::parse)
+        .transpose()
+        .map_err(|_| SyncError::Storage(ERR_UNKNOWN_CHARACTER.to_owned()))?;
     Ok(EntryRecord {
         id: row.id,
         account_id: row.account_id,
@@ -45,6 +51,7 @@ pub fn record(row: entries::Model) -> Result<EntryRecord, SyncError> {
             row.letterings_updated_at,
             row.letterings_device_id,
         ),
+        character,
     })
 }
 
@@ -93,6 +100,11 @@ pub fn row(record: EntryRecord) -> entries::ActiveModel {
             letterings.as_ref().map(|field| field.updated_at_ms),
         ),
         letterings_device_id: ActiveValue::Set(letterings.map(|field| field.device_id)),
+        character: ActiveValue::Set(
+            record
+                .character
+                .map(|character| character.as_str().to_owned()),
+        ),
     }
 }
 

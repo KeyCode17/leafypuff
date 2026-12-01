@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod character;
 pub mod crop;
 pub mod crypto;
 pub mod entry;
@@ -14,6 +15,7 @@ pub mod sync;
 pub mod weather;
 
 pub use auth::{Challenge, Rejection, Session};
+pub use character::Character;
 pub use crop::{COVER_MAX_HEIGHT, COVER_MAX_WIDTH, CropBox, cover_size, top_anchored_cover};
 pub use entry::{Entry, EntryId};
 pub use error::CoreError;
